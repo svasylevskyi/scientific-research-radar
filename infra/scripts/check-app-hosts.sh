@@ -32,15 +32,14 @@ if not isinstance(health, dict) or health.get("status") != "ok":
 }
 
 expected="window.radarPublicOrigin = \"$base\";"
-if [[ "$environment" == development ]]; then
+# Only single-host development has an app on the base domain. Split
+# deployments must pass both application checks even when the base is offline.
+if [[ "$environment" == development ]] && config=$(read_endpoint "$base/radar-hosts.js") &&
+    [[ "$config" == *'window.radarPublicOrigin = null;' ]]; then
   read_endpoint "$base/" >/dev/null
   check_api "$base"
-  config=$(read_endpoint "$base/radar-hosts.js")
-  if [[ "$config" == *'window.radarPublicOrigin = null;' ]]; then
-    echo 'Single-host development website and API checks passed.'
-    exit 0
-  fi
-  [[ "$config" == "$expected" ]] || { echo "Unexpected configuration at $base/radar-hosts.js" >&2; exit 1; }
+  echo 'Single-host development website and API checks passed.'
+  exit 0
 fi
 
 for app in workspace admin; do

@@ -35,7 +35,9 @@ benchmarks. It starts Off, has super-admin budgets, and never changes delivery.
 
 ## Website navigation
 
-Public information pages remain at `/`, `/about`, `/plans`, `/contact`, `/privacy`, and `/terms`. User application pages live under `/radar`; admin pages retain their `/admin` URLs and access rules.
+Webflow hosts `/`, `/about`, `/plans`, `/contact`, `/privacy`, and `/terms` on
+the public domain. [Split hosting](docs/app-subdomains.md) serves the application
+on the workspace and admin subdomains. Single-host development retains the local pages.
 
 Admin digest management supports owner-name/email search with suggestions and
 matching-owner filters. The shared API client silently waits through temporary

@@ -355,9 +355,9 @@ Never commit private keys or paste them into logs or pull requests.
 Enable the **repository** variable `DEV_SSH_DEPLOY_ENABLED=true` only after these
 settings and server firewall rules are ready and this workflow is merged. The job
 condition cannot use an environment-only variable for this switch. Set
-`DEV_PUBLIC_URL` before enabling deployment. Development checks the HTTPS
-landing page, `/health` and `/radar-hosts.js` there and checks both application
-subdomains if split hosting is enabled. Production always checks the workspace
+`DEV_PUBLIC_URL` before enabling deployment. Development checks `/radar-hosts.js`
+there to identify a single-host instance, then checks its landing page and health.
+Otherwise it verifies both application subdomains. Production always checks the workspace
 and admin hosts directly without contacting the public site. Dispatch Deploy
 development from `main`, choosing `scheduled` to retain recurring runs. The
 workflow resolves the successful main CI release and deploys its exact image

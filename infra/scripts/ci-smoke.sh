@@ -42,10 +42,19 @@ case ${1:-} in
   *) echo 'Usage: ci-smoke.sh [--prebuilt]' >&2; exit 1;;
 esac
 dc config --quiet
-# Validate both Caddy configurations without starting a TLS listener or requesting certificates.
+# Check the actual certificate hostnames in the image. A redirect to the public
+# domain is expected, but a site block for it would restart certificate renewal.
 for host_mode in single split; do
   docker run --rm -e PUBLIC_HOST=radar.example -e "RADAR_HOST_MODE=$host_mode" "$WEB_IMAGE" \
-    caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+    caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile | python3 -c '
+import json, sys
+servers = json.load(sys.stdin)["apps"]["http"]["servers"]
+hosts = {host for server in servers.values() for route in server["routes"]
+         for match in route["match"] for host in match["host"]}
+expected = {"radar.example"} if sys.argv[1] == "single" else {"workspace.radar.example", "admin.radar.example"}
+if hosts != expected:
+    raise SystemExit(f"Unexpected Caddy hosts for {sys.argv[1]}: {hosts}")
+' "$host_mode"
 done
 dc up -d --wait db mailpit
 dc run --rm --no-deps -T ops alembic upgrade head

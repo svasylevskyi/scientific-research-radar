@@ -28,7 +28,8 @@ rejects cookies and authorization headers on these cross-origin submissions.
 Review the exact staging origin in `app/api/contact_cors.py` when renaming
 or retiring the preview. No DNS, environment or database changes are needed.
 
-Deploy the backend before publishing the Webflow embed. Check OPTIONS for both
+The public domain is only a browser origin. The application rejects API requests
+addressed to that host in split mode. Check OPTIONS on the workspace for both
 origins with requested method POST and header Content-Type. Verify that a
 different origin and the login endpoint do not receive an allowed origin.
 Exercise successful submissions with an isolated database. Do not retry

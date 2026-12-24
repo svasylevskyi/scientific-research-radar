@@ -24,6 +24,7 @@ test("site-content publishing is super-admin only and optimistic", () => {
   assert.match(admin, /change_note: draft\.changeNote\.trim\(\)/);
   assert.match(admin, /Save & publish/);
   assert.match(admin, /updates the public page immediately/);
+  assert.match(admin, /Publish the matching page separately in Webflow/);
 });
 
 test("About and legal pages retain deployed fallback copy until an override exists", () => {
