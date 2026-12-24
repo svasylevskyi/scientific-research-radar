@@ -12,6 +12,7 @@ import { useAuth } from "../auth/AuthContext";
 import { ApiError } from "../api/client";
 import { usePollingResource } from "../hooks/usePollingResource";
 import { subscriptionsApi } from "../api/subscriptions";
+import { checkoutStarted } from "../analytics/workspace";
 import { isCurrentPlan } from "../subscriptionPresentation";
 import { planFeatures, planPrice } from "../planPresentation";
 import { choiceLabel, currentIntervalChoices, planChoice, planDirection, type PlanAccount } from "../planChoices";
@@ -87,10 +88,14 @@ function PlansContent({ enrolment, workspace, embedded = false, subscription }: 
     try {
       const body = { code: selection.plan.code, revision: selection.plan.revision, interval: selection.interval };
       const sourceId = selection.source?.id;
-      const { url } = await perform(() => sourceId
+      const { url, new_checkout } = await perform(() => sourceId
         ? subscriptionsApi.replaceCheckout({ ...body, expected_attempt_id: sourceId })
         : subscriptionsApi.checkout(body));
-      if (mounted.current) window.location.assign(url);
+      if (mounted.current) {
+        window.location.assign(url);
+        if (url.startsWith("https://checkout.stripe.com/") && new_checkout?.code === body.code &&
+            new_checkout.interval === body.interval) checkoutStarted(new_checkout);
+      }
     } catch (e) {
       if (mounted.current) {
         setActionError(e instanceof ApiError ? e.message : "Checkout could not start. Review billing status before retrying.");

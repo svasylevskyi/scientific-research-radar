@@ -6,6 +6,7 @@ import type { PropsWithChildren } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
 import { Brand } from "../components/Brand";
+import { CookieSettings } from "../components/WorkspacePrivacy";
 import { publicHome } from "../appHosts";
 
 const benefits = [
@@ -84,6 +85,9 @@ export function AuthLayout({ children }: PropsWithChildren) {
               </Box>
             </Box>
             {children}
+            <Box sx={{ mt: 2, textAlign: "center", color: "primary.dark", "&:empty": { display: "none" } }}>
+              <CookieSettings />
+            </Box>
           </Box>
         </Container>
       </Box>

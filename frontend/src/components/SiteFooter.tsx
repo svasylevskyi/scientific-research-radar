@@ -2,6 +2,7 @@ import { Box, Container, Link, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { Brand } from "./Brand";
+import { CookieSettings } from "./WorkspacePrivacy";
 import { publicHome } from "../appHosts";
 
 export function SiteFooter() {
@@ -52,6 +53,7 @@ export function SiteFooter() {
         </Stack>
         <Box sx={{ mt: 4, pt: 2.5, borderTop: "1px solid #2c3e4d", display: "flex", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}>
           <Typography variant="caption">© {new Date().getFullYear()} Scientific Research Radar</Typography>
+          <CookieSettings />
           <Typography variant="caption">AI-assisted research. Always consult the original sources.</Typography>
         </Box>
       </Container>

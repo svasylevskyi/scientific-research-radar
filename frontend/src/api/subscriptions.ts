@@ -48,9 +48,9 @@ export const subscriptionsApi = {
   openBilling: (action: "portal" | "cancel" | "resume") =>
     post<Schemas["RedirectRead"]>("/billing/" + action),
   checkout: (body: { code: string; revision: number; interval: string }) =>
-    post<Schemas["RedirectRead"]>("/billing/checkout", body),
+    post<Schemas["CheckoutRedirectRead"]>("/billing/checkout", body),
   replaceCheckout: (body: { code: string; revision: number; interval: string; expected_attempt_id: string }) =>
-    post<Schemas["RedirectRead"]>("/billing/checkout/replace", body),
+    post<Schemas["CheckoutRedirectRead"]>("/billing/checkout/replace", body),
   resumeCheckout: (expected_attempt_id: string, expected_replacement_id: string | null = null) =>
     post<Schemas["RedirectRead"]>("/billing/resume", { expected_attempt_id, expected_replacement_id }),
   schedule: (body: {

@@ -9,7 +9,7 @@ from app.services.password_recovery_service import send_recovery, reset_password
 from app.services.public_content_service import legal_document_version
 
 from app.api.dependencies import AppSettings, AuthServiceDep, DbSession
-from app.schemas.email_verification import VerificationRead, VerificationCode
+from app.schemas.email_verification import RegistrationRead, VerificationRead, VerificationCode
 from app.services.email_verification_service import EmailVerificationService
 from app.schemas.auth import AuthResponse, LoginRequest, MessageResponse, RegisterRequest
 from app.services.auth_service import (
@@ -48,20 +48,20 @@ def finish_password_reset(payload: PasswordResetRequest, request: Request, respo
     return MessageResponse(message="Password reset successfully. Sign in with your new password.")
 
 
-@router.post("/register", response_model=VerificationRead, status_code=status.HTTP_202_ACCEPTED)
+@router.post("/register", response_model=RegistrationRead, status_code=status.HTTP_202_ACCEPTED)
 def register(
     payload: RegisterRequest,
     db: DbSession,
     settings: AppSettings,
-) -> VerificationRead:
+) -> RegistrationRead:
     accepted_at = datetime.now(UTC)
-    challenge = EmailVerificationService(db, settings).start(
+    challenge, created = EmailVerificationService(db, settings).start(
         **payload.model_dump(exclude={"password_confirmation", "legal_agreement"}),
         legal_agreement_at=accepted_at,
         terms_version=legal_document_version(db, "terms"),
         privacy_version=legal_document_version(db, "privacy"),
     )
-    return VerificationRead.model_validate(challenge)
+    return RegistrationRead(**VerificationRead.model_validate(challenge).model_dump(), new_challenge=created)
 
 
 @router.post("/register/{challenge_id}/resend", response_model=VerificationRead)

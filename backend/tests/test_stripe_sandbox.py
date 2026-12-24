@@ -57,7 +57,10 @@ class Provider:
                 assert params == body
             else:
                 session_id = 'cs_test_' + str(len(self.sessions) + 1)
+                amount = 9000 if body['line_items[0][price]'] == 'price_year' else 900
                 result = {'id': session_id, 'object': 'checkout.session', 'livemode': False,
+                    'currency': 'eur', 'amount_total': amount, 'amount_subtotal': amount,
+                    'total_details': {'amount_tax': 0, 'amount_discount': 0, 'amount_shipping': 0},
                     'mode': body['mode'], 'client_reference_id': body['client_reference_id'],
                     'metadata': {'radar_attempt_id': body['metadata[radar_attempt_id]'], 'radar_sandbox': '1'},
                     'status': 'open', 'subscription': None, 'customer': None,

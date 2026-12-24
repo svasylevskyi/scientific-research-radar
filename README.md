@@ -18,6 +18,8 @@ backend (FastAPI)
 
 The API, service, repository, and persistence layers are separate. PostgreSQL is used in development, tests, and deployments through `DATABASE_URL` and the psycopg driver. The frontend reads its API location from `VITE_API_URL`.
 
+Optional [workspace analytics](docs/workspace-analytics.md) is off by default. Local preview uses synthetic events without contacting Google.
+
 ## Research quality
 
 Research quality gates and the super-admin Off/Observe/Enforce settings are

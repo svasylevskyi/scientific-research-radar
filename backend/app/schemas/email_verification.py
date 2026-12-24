@@ -13,5 +13,9 @@ class VerificationRead(BaseModel):
     expires_at: datetime
 
 
+class RegistrationRead(VerificationRead):
+    new_challenge: bool
+
+
 class VerificationCode(BaseModel):
     code: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")

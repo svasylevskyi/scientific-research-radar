@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 
 import App from "./App";
 import { AuthProvider } from "./auth/AuthContext";
+import { WorkspacePrivacy } from "./components/WorkspacePrivacy";
 import theme from "./theme";
 
 createRoot(document.getElementById("root")!).render(
@@ -13,7 +14,9 @@ createRoot(document.getElementById("root")!).render(
       <CssBaseline />
       <BrowserRouter>
         <AuthProvider>
-          <App />
+            <WorkspacePrivacy>
+              <App />
+            </WorkspacePrivacy>
         </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>

@@ -42,7 +42,8 @@ def pending_email(current_user: CurrentUser, db: DbSession):
 @router.post("/me/email-verification", response_model=VerificationRead, status_code=202)
 def start_email_change(payload: EmailChangeRequest, current_user: CurrentUser,
                        db: DbSession, settings: AppSettings):
-    return EmailVerificationService(db, settings).start(email=str(payload.email), user=current_user)
+    challenge, _ = EmailVerificationService(db, settings).start(email=str(payload.email), user=current_user)
+    return challenge
 
 
 @router.post("/me/email-verification/{challenge_id}/resend", response_model=VerificationRead)

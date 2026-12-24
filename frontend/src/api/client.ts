@@ -33,6 +33,8 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
   retryAfterRefresh?: boolean;
   /** Only the session refresh endpoint opts in; commands are never replayed after 429. */
   retryRateLimit?: boolean;
+  /** Expose only the final successful HTTP status of a command. */
+  onSuccessStatus?: (status: number) => void;
 }
 
 export class ApiError extends Error {
@@ -108,6 +110,7 @@ async function request<T>(path: string, options: RequestOptions, deadline: numbe
     authenticate = true,
     retryAfterRefresh = true,
     retryRateLimit = false,
+    onSuccessStatus,
     headers: suppliedHeaders,
     ...requestInit
   } = options;
@@ -163,6 +166,7 @@ async function request<T>(path: string, options: RequestOptions, deadline: numbe
     throw new ApiError(await readErrorMessage(response), response.status, retryAfter > 0 ? retryAfter : null);
   }
 
+  onSuccessStatus?.(response.status);
   if (response.status === 204) {
     return undefined as T;
   }
