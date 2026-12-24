@@ -13,6 +13,9 @@ ENV
 # HTTP is limited to this disposable CI override; deployed cookies remain Secure.
 cat > "$RUNNER_TEMP/compose-ci.yaml" <<'YAML'
 services:
+  web:
+    # CI only needs HTTP. Let Docker allocate a free loopback port.
+    ports: !override ["127.0.0.1::80"]
   ops:
     environment:
       FRONTEND_BASE_URL: http://localhost
@@ -65,8 +68,9 @@ dc run --rm --no-deps -T ops python -m app.ops configuration base
 dc run --rm --no-deps -T ops python -m app.ops active
 dc run --rm --no-deps -T ops alembic upgrade head
 test "$(dc ps -q api)" = "$api_id"
-curl --fail --retry 5 --retry-delay 2 http://localhost/health
-curl --fail http://localhost/ | grep -q '<div id="root">'
+web_address=$(dc port web 80)
+curl --fail --retry 5 --retry-delay 2 -H 'Host: localhost' "http://$web_address/health"
+curl --fail -H 'Host: localhost' "http://$web_address/" | grep -q '<div id="root">'
 # Exercise the actual operator scripts against this disposable project.
 sha=$(git rev-parse HEAD)
 docker tag "$BACKEND_IMAGE" "ghcr.io/svasylevskyi/scientific-research-radar-backend:$sha"
