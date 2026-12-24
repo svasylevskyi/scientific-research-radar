@@ -1,4 +1,5 @@
 from functools import lru_cache
+import re
 from typing import Literal
 
 from pydantic import EmailStr, Field, SecretStr, model_validator, field_validator
@@ -32,6 +33,7 @@ class Settings(BaseSettings):
     smtp_timeout_seconds: float = Field(default=15, ge=1, le=60)
     email_from: EmailStr | None = None
     frontend_base_url: str = "http://localhost:5173"
+    radar_host_mode: Literal["single", "split"] = "single"
     scheduler_poll_seconds: float = Field(default=10, ge=1, le=300)
 
     @field_validator("frontend_base_url")
@@ -41,6 +43,33 @@ class Settings(BaseSettings):
         if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
             raise ValueError("FRONTEND_BASE_URL must be an HTTP(S) URL without credentials, query, or fragment")
         return value.rstrip("/")
+
+    @model_validator(mode="after")
+    def validate_split_hosts(self) -> "Settings":
+        if self.radar_host_mode == "split":
+            # Caddy uses this same bare DNS name for all three HTTPS sites.
+            host = urlsplit(self.frontend_base_url).hostname or ""
+            if (self.frontend_base_url != f"https://{host}" or "." not in host
+                    or len("workspace." + host) > 253 or host.rsplit(".", 1)[1].isdigit()
+                    or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                           for label in host.split("."))):
+                raise ValueError("Split hosts require FRONTEND_BASE_URL to be a bare HTTPS domain")
+            if not self.refresh_cookie_secure:
+                raise ValueError("Split hosts require secure refresh cookies")
+        return self
+
+    def _app_url(self, subdomain: str) -> str:
+        if self.radar_host_mode == "single":
+            return self.frontend_base_url
+        return f"https://{subdomain}.{urlsplit(self.frontend_base_url).hostname}"
+
+    @property
+    def workspace_base_url(self) -> str:
+        return self._app_url("workspace")
+
+    @property
+    def admin_base_url(self) -> str:
+        return self._app_url("admin")
 
     jwt_secret: str = "development-only-secret-change-me"
     jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"

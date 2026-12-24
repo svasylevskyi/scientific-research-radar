@@ -6,6 +6,7 @@ import type { PropsWithChildren } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
 import { Brand } from "../components/Brand";
+import { publicHome } from "../appHosts";
 
 const benefits = [
   { icon: LibraryBooksRoundedIcon, label: "Monitor the research that matters" },
@@ -30,7 +31,7 @@ export function AuthLayout({ children }: PropsWithChildren) {
           overflow: "hidden",
         }}
       >
-        <Box component={RouterLink} to="/" aria-label="Scientific Research Radar home" sx={{ alignSelf: "flex-start", color: "inherit", textDecoration: "none" }}>
+        <Box component={RouterLink} to={publicHome} aria-label="Scientific Research Radar home" sx={{ alignSelf: "flex-start", color: "inherit", textDecoration: "none" }}>
           <Brand light />
         </Box>
         <Box sx={{ maxWidth: 520, py: 6 }}>
@@ -78,7 +79,7 @@ export function AuthLayout({ children }: PropsWithChildren) {
         <Container maxWidth={false}>
           <Box sx={{ width: "100%", maxWidth: 560, mx: "auto" }}>
             <Box sx={{ display: { md: "none" }, mb: 5 }}>
-              <Box component={RouterLink} to="/" aria-label="Scientific Research Radar home" sx={{ display: "inline-block", color: "inherit", textDecoration: "none" }}>
+              <Box component={RouterLink} to={publicHome} aria-label="Scientific Research Radar home" sx={{ display: "inline-block", color: "inherit", textDecoration: "none" }}>
                 <Brand />
               </Box>
             </Box>

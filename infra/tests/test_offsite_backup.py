@@ -173,7 +173,9 @@ class BundleTests(unittest.TestCase):
         preclosure_survives = [backup.parse_time("2026-09-29T00:00:00Z")]
         self.assertEqual(backup.retained_markers([expired], preclosure_survives, current), [expired])
 
-    def test_retention_prunes_database_before_proving_marker_disposal(self):
+    @patch.object(backup, "datetime", wraps=backup.datetime)
+    def test_retention_prunes_database_before_proving_marker_disposal(self, clock):
+        clock.now.return_value = backup.parse_time("2026-10-10T00:00:00Z")
         restic = backup.Restic(VALUES)
         recent_db = [{"id": "d" * 64, "hostname": "radar-production", "tags": ["radar-database"],
                       "time": "2026-10-02T00:00:00Z"}]
@@ -187,7 +189,9 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(forget.call_args_list[-1].args, (ENVIRONMENT, "closures", 65))
         upload.assert_not_called()
 
-    def test_old_marker_is_republished_without_unsafe_history_before_closure_prune(self):
+    @patch.object(backup, "datetime", wraps=backup.datetime)
+    def test_old_marker_is_republished_without_unsafe_history_before_closure_prune(self, clock):
+        clock.now.return_value = backup.parse_time("2026-10-10T00:00:00Z")
         restic = backup.Restic(VALUES)
         old_marker = MARKER_A | {"requested_at": "2026-01-01T00:00:00Z"}
         recent_db = [{"id": "d" * 64, "hostname": "radar-production", "tags": ["radar-database"],

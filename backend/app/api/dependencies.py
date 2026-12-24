@@ -3,11 +3,12 @@ from datetime import UTC, datetime, timedelta
 from app.models.auth_session import AuthSession
 from app.services.auth_service import _as_utc
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings, get_settings
+from app.api.hosts import request_origin, request_settings
+from app.core.config import Settings
 from app.core.security import TokenError, decode_token
 from app.db.session import get_db
 from app.models.user import User, UserRole
@@ -16,11 +17,12 @@ from app.services.auth_service import AuthService
 
 bearer_scheme = HTTPBearer(auto_error=False)
 DbSession = Annotated[Session, Depends(get_db)]
-AppSettings = Annotated[Settings, Depends(get_settings)]
+AppSettings = Annotated[Settings, Depends(request_settings)]
 
 
-def get_auth_service(db: DbSession, settings: AppSettings) -> AuthService:
-    return AuthService(db, settings)
+def get_auth_service(request: Request, db: DbSession, settings: AppSettings) -> AuthService:
+    admin_only = settings.radar_host_mode == "split" and request_origin(request) == settings.admin_base_url
+    return AuthService(db, settings, admin_only=admin_only)
 
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]

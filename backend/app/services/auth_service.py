@@ -17,7 +17,7 @@ from app.core.security import (
     token_hash_matches,
     verify_password,
 )
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories.auth_session_repository import AuthSessionRepository
 from app.repositories.user_repository import UserRepository
 
@@ -40,9 +40,10 @@ class IssuedTokens:
 
 
 class AuthService:
-    def __init__(self, db: Session, settings: Settings) -> None:
+    def __init__(self, db: Session, settings: Settings, *, admin_only: bool = False) -> None:
         self.db = db
         self.settings = settings
+        self.admin_only = admin_only
         self.users = UserRepository(db)
         self.sessions = AuthSessionRepository(db)
 
@@ -52,7 +53,7 @@ class AuthService:
             if user is None:
                 verify_password(password, DUMMY_PASSWORD_HASH)
                 raise AuthenticationError("Email or password is incorrect")
-            if not verify_password(password, user.password_hash):
+            if not verify_password(password, user.password_hash) or (self.admin_only and user.role != UserRole.ADMIN):
                 raise AuthenticationError("Email or password is incorrect")
             if not user.is_active:
                 raise AuthenticationError("This account is inactive")
@@ -75,6 +76,7 @@ class AuthService:
                 or _as_utc(auth_session.expires_at) <= now
                 or _as_utc(auth_session.created_at) + timedelta(days=self.settings.session_absolute_days) <= now
                 or user is None or not user.is_active or user.id != auth_session.user_id
+                or (self.admin_only and user.role != UserRole.ADMIN)
                 or user.auth_version != claims.auth_version):
             if auth_session is not None:
                 self.sessions.revoke(auth_session)

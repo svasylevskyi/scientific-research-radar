@@ -20,6 +20,8 @@ import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordRecoveryP
 import { matchPath, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { LegacyWorkspaceRedirect } from "./components/LegacyWorkspaceRedirect";
 import { radarPathname } from "./workspaceRoutes";
+import { externalDestination, site } from "./appHosts";
+import { useEffect } from "react";
 
 import { RequireAuth } from "./auth/RequireAuth";
 import { RequireAdmin } from "./auth/RequireAdmin";
@@ -37,9 +39,22 @@ import { ProfilePage } from "./pages/ProfilePage";
 import { RegisterPage } from "./pages/RegisterPage";
 
 export default function App() {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname, search, hash } = location;
+  const destination = externalDestination(location);
+  useEffect(() => {
+    if (destination) window.location.replace(destination);
+  }, [destination]);
+  if (destination) return null;
+
+  if (pathname === "/" && (site === "workspace" || site === "admin")) {
+    return <Navigate to={{ pathname: site === "admin" ? "/admin/users" : "/radar", search, hash }} replace />;
+  }
+  if (site === "admin" && matchPath("/admin", pathname)) {
+    return <Navigate to={{ pathname: "/admin/users", search, hash }} replace />;
+  }
   // Registration includes its email verification step; profile keeps its footer.
-  const isAuthPage = ["/radar/login", "/radar/register", "/radar/forgot-password", "/radar/reset-password"]
+  const isAuthPage = ["/admin/login", "/radar/login", "/radar/register", "/radar/forgot-password", "/radar/reset-password"]
     .some((path) => matchPath(path, radarPathname(pathname)));
 
   return (
@@ -68,6 +83,7 @@ export default function App() {
             }
           />
           <Route path="/radar/login" element={<LoginPage />} />
+          {site === "admin" && <Route path="/admin/login" element={<LoginPage admin />} />}
           <Route path="/radar/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/radar/reset-password" element={<ResetPasswordPage />} />
           <Route path="/radar/register" element={<RegisterPage />} />

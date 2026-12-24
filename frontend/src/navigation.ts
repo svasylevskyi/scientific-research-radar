@@ -11,6 +11,7 @@ const pages = [
   ["/privacy", "Privacy notice", "/privacy"],
   ["/terms", "Terms of use", "/terms"],
   ["/radar/login", "Sign in", "/radar/login"],
+  ["/admin/login", "Administrator sign in", "/admin/login"],
   ["/radar/register", "Create your account", "/radar/register"],
   ["/radar/forgot-password", "Forgot your password", "/radar/forgot-password"],
   ["/radar/reset-password", "Reset your password", "/radar/reset-password"],

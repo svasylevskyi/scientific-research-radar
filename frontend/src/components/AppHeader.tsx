@@ -13,6 +13,7 @@ import SubscriptionsRoundedIcon from "@mui/icons-material/SubscriptionsRounded";
 import { AppBar, Avatar, Box, Container, Toolbar } from "@mui/material";
 import { useState } from "react";
 import { useAuth } from "../auth/AuthContext";
+import { publicHome, site } from "../appHosts";
 import { StripeModeBadge } from "./StripeModeBadge";
 import { Brand } from "./Brand";
 import { MainMenuLink } from "./MainMenuLink";
@@ -65,12 +66,12 @@ export function AppHeader() {
       {signOutError && <Alert severity="info" onClose={() => setSignOutError("")}>Sign out has not completed. {signOutError}</Alert>}
       <Toolbar disableGutters sx={{ minHeight: { xs: 68, sm: 76 } }}>
         <Container maxWidth={false} sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-          <Box component={MainMenuLink} to="/" aria-label="Scientific Research Radar home"
+          <Box component={MainMenuLink} to={publicHome} aria-label="Scientific Research Radar home"
             sx={{ color: "inherit", textDecoration: "none" }}>
             <Brand compact />
           </Box>
           <Box sx={{ flexGrow: 1 }} />
-          {(user?.role === "admin" || user?.is_super_admin) && (
+          {site !== "workspace" && (user?.role === "admin" || user?.is_super_admin) && (
             <Box sx={{
               order: { xs: 1, lg: 0 }, display: "flex", justifyContent: "flex-end",
               width: { xs: "100%", lg: "auto" }, pb: { xs: 1, lg: 0 },

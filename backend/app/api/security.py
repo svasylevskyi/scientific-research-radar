@@ -5,6 +5,7 @@ from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from app.api.dependencies import AppSettings, DbSession
+from app.api.hosts import request_origin
 from app.core.security import TokenError, decode_token
 from app.services.rate_limit_service import enforce, POLICIES
 
@@ -19,10 +20,12 @@ async def guard_request(request: Request, db: DbSession, settings: AppSettings):
     path = request.url.path.rstrip("/")
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         origin = request.headers.get("origin")
-        trusted = {origin_of(settings.frontend_base_url), *settings.cors_origins}
+        split = settings.radar_host_mode == "split"
+        trusted = {request_origin(request)} if split else {origin_of(settings.frontend_base_url), *settings.cors_origins}
         if origin and origin not in trusted:
             raise HTTPException(403, "This request origin is not allowed.")
-        if not origin and request.headers.get("sec-fetch-site") == "cross-site":
+        site = request.headers.get("sec-fetch-site")
+        if not origin and (site == "cross-site" or (split and site == "same-site")):
             raise HTTPException(403, "Cross-site requests require a trusted origin.")
         # A custom header prevents HTML forms/simple cross-origin requests from
         # using refresh cookies, including with SameSite=None. CLI clients add it too.

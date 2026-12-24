@@ -46,6 +46,7 @@ sudo nano /etc/radar/development.env
 ```
 
 Set PUBLIC_HOST to the hostname only (no scheme or path). Set your admin email.
+Keep `RADAR_HOST_MODE=single` until the [workspace and admin DNS records](../docs/app-subdomains.md) are ready.
 Generate THREE separate secrets with `openssl rand -hex 32`: database password,
 JWT secret, and bootstrap admin password. Paste them into the matching fields.
 Keep this file root-owned and mode 600; never paste it into chat or commit it.

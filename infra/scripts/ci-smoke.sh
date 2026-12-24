@@ -42,6 +42,11 @@ case ${1:-} in
   *) echo 'Usage: ci-smoke.sh [--prebuilt]' >&2; exit 1;;
 esac
 dc config --quiet
+# Validate both Caddy configurations without starting a TLS listener or requesting certificates.
+for host_mode in single split; do
+  docker run --rm -e PUBLIC_HOST=radar.example -e "RADAR_HOST_MODE=$host_mode" "$WEB_IMAGE" \
+    caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+done
 dc up -d --wait db mailpit
 dc run --rm --no-deps -T ops alembic upgrade head
 dc up -d --wait --wait-timeout 180 api web

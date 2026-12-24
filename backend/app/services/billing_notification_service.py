@@ -73,7 +73,7 @@ def tick(factory, settings):
             db.commit()
             return True
         message = OutgoingEmail(recipient=user.email, subject='Research Radar — ' + row.subject,
-            text=row.text + '\n\nReview your subscription: ' + settings.frontend_base_url + '/radar/subscription',
+            text=row.text + '\n\nReview your subscription: ' + settings.workspace_base_url + '/radar/subscription',
             message_id='<billing-' + hashlib.sha256(key.encode()).hexdigest() + '@research-radar>')
         attempts = row.attempts
     try:

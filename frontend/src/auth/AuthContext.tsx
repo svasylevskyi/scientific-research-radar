@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { authApi } from "../api/auth";
+import { site } from "../appHosts";
 import { ApiError, AUTH_EXPIRED_EVENT } from "../api/client";
 import type { LoginInput, RegisterInput, User } from "../types/auth";
 import type { EmailVerification } from "../components/EmailVerificationForm";
@@ -35,7 +36,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: PropsWithChildren) {
   const stopInitialization = useRef(() => {});
   const [user, setUser] = useState<User | null>(null);
-  const [isInitializing, setIsInitializing] = useState(true);
+  const [isInitializing, setIsInitializing] = useState(site !== "public");
   const [initializationError, setInitializationError] = useState<string | null>(null);
   const [initializationRetryAt, setInitializationRetryAt] = useState(0);
   const [initializationRetrying, setInitializationRetrying] = useState(false);
@@ -43,6 +44,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const retryInitialization = useCallback(() => setInitializationAttempt((value) => value + 1), []);
 
   useEffect(() => {
+    if (site === "public") return;
     let active = true;
     setIsInitializing(true);
     setInitializationError(null);

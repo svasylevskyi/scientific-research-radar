@@ -37,7 +37,7 @@ See the endpoint table in the root README. Clients must handle `202` registratio
 
 ## Scheduled briefing delivery
 
-The separate `python -m app.scheduler.worker` process delivers stored completed scheduled briefings when email is enabled (default). Configure `FRONTEND_BASE_URL` with your public site address as well as SMTP. The existing verification email path remains immediate; briefing delivery uses a durable queue with bounded retries. See the README scheduling section for activation, retry, and SMTP duplicate-delivery semantics. The template is `backend/app/services/briefing_email.py`.
+The separate `python -m app.scheduler.worker` process delivers stored completed scheduled briefings when email is enabled (default). Configure `FRONTEND_BASE_URL` with your public site address as well as SMTP. In [split mode](../docs/app-subdomains.md), the API and workers derive the workspace origin for digest, billing and password recovery links from this address. Account closure help still points to the public contact page. Verification emails go out immediately. Briefing delivery uses a durable queue with bounded retries. See the README scheduling section for activation, retry, and SMTP duplicate-delivery semantics. The template is `backend/app/services/briefing_email.py`.
 
 ## Password recovery
 

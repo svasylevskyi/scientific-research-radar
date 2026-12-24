@@ -88,14 +88,20 @@ def test_email_opt_out_and_inactive_or_ended_schedule(client, db_session_factory
         assert db.scalar(select(func.count()).select_from(DigestEmailDelivery)) == 0
 
 
-def test_completed_run_email_uses_profile_and_retries_without_regeneration(client, db_session_factory):
+@pytest.mark.parametrize("host_mode,expected_host", [
+    ("single", "radar.example.com"), ("split", "workspace.radar.example.com"),
+])
+def test_completed_run_email_uses_profile_and_retries_without_regeneration(
+        client, db_session_factory, host_mode, expected_host):
     _, digest = setup_schedule(client)
     fake = RecordingRadarClient()
     dispatcher = ScheduleDispatcher(Settings(), db_session_factory, fake)
     dispatcher.tick(NOW)
     messages = []
     sender = SimpleNamespace(send=lambda email: messages.append(email))
-    delivery = BriefingDeliveryWorker(Settings(frontend_base_url="https://radar.example.com"), db_session_factory, sender)
+    settings = Settings(frontend_base_url="https://radar.example.com", radar_host_mode=host_mode,
+                        refresh_cookie_secure=True)
+    delivery = BriefingDeliveryWorker(settings, db_session_factory, sender)
     assert not delivery.run_once(NOW)  # never email partial runs
     _execute_next(db_session_factory, fake)
     calls = len(fake.calls)
@@ -112,7 +118,7 @@ def test_completed_run_email_uses_profile_and_retries_without_regeneration(clien
     assert not delivery.run_once(NOW + timedelta(minutes=4))
     assert len(messages) == 1
     assert messages[0].recipient == "new-verified@example.com"
-    assert f"https://radar.example.com/radar/digests/{digest['id']}?run_id=" in messages[0].html
+    assert f"https://{expected_host}/radar/digests/{digest['id']}?run_id=" in messages[0].html
     assert "Executive summary" in messages[0].html and "Papers to read" in messages[0].text
     assert len(fake.calls) == calls
     with db_session_factory() as db:

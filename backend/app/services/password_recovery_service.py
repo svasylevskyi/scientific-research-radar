@@ -38,7 +38,7 @@ def send_recovery(session_factory, settings, email):
             db.add(PasswordReset(user_id=user.id, token_hash=hash_token(token), email=user.email,
                 credential_fingerprint=fingerprint(user), expires_at=now + timedelta(minutes=30)))
             db.commit()
-            base = settings.frontend_base_url
+            base = settings.workspace_base_url
             if settings.environment == "production" and (urlsplit(base).scheme != "https" or urlsplit(base).hostname in ("localhost", "127.0.0.1", "::1")):
                 raise ValueError("A public HTTPS FRONTEND_BASE_URL is required")
             link = f"{base}/radar/reset-password#token={token}"
