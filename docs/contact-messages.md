@@ -12,7 +12,29 @@ Deployment applies migration `20260915_0027` to create the inbox table. No new e
 
 The public endpoint uses the existing shared rate limiter: five submission attempts per IP per hour, in addition to the global API limits. The API validates inputs independently of the form. Message contents are displayed as plain text. Only authenticated administrators can list or change review status.
 
-Acceptance checks:
+## Webflow contact form
+
+With split hosting, the Webflow Contact embed sends a JSON POST directly to
+`https://workspace.getresearchradar.com/api/v1/contact`. Its body contains only
+`name`, `email` and `message`. Omit credentials. Only a 201 with a receipt
+confirms delivery. Keep the draft on failure and respect `Retry-After` on 429.
+The form shares the existing admin inbox and IP limits, including on staging.
+It does not prefill account details or use Webflow form storage.
+
+The workspace contact endpoint accepts the configured public origin, plus
+`https://scientific-research-radar.webflow.io` only for `https://getresearchradar.com`.
+The browser policy covers only anonymous JSON contact submissions. The API
+rejects cookies and authorization headers on these cross-origin submissions.
+Review the exact staging origin in `app/api/contact_cors.py` when renaming
+or retiring the preview. No DNS, environment or database changes are needed.
+
+Deploy the backend before publishing the Webflow embed. Check OPTIONS for both
+origins with requested method POST and header Content-Type. Verify that a
+different origin and the login endpoint do not receive an allowed origin.
+Exercise successful submissions with an isolated database. Do not retry
+automatically after an ambiguous failure, as a message may already be stored.
+
+## Acceptance checks
 
 - Open About and Contact from both marketing navigation and footer, on desktop and mobile.
 - Submit while signed out; confirm the message appears in the admin inbox.
