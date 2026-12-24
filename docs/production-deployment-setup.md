@@ -129,8 +129,10 @@ enable this job because its condition is evaluated before that environment loads
 2. Let queued/running research finish. Set the repository variable
    `PROD_SSH_DEPLOY_ENABLED=true` and start a new **Deploy production** run on
    `main`. The commit selected when dispatching must have successful full main CI.
-3. Check the workflow summary for successful server deployment and public website
-   and API checks. The public checks use HTTPS GET, including `/health`.
+3. Check the workflow summary for successful server deployment and application
+   health checks. Production requires [split hosting](app-subdomains.md).
+   Confirm the log reports both workspace and admin passing their HTTPS checks.
+   The workflow does not contact the public website.
 4. In the trusted admin session, run the verification commands in the
    [deployment guide](production-deployment.md#verify). Confirm the recorded
    production release SHA and digests match the workflow, the scheduler/research
@@ -143,8 +145,8 @@ services and refuses to deploy while research is active. It does not provide a
 zero-downtime update or automatic rollback.
 
 If a run fails or is interrupted, inspect the failed step and server state before
-retrying. A public-check failure may happen after a successful deployment; an SSH
-interruption may leave its final outcome unknown. Do not restore a backup or force
+retrying. A health check may fail after a successful deployment. An SSH
+interruption may leave the outcome unknown. Do not restore a backup or force
 an older image onto a possibly migrated schema just to make the workflow green.
 Set the repository enable variable to `false` to prevent new automated server
 jobs while investigating; this does not stop one already running. The existing

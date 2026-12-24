@@ -46,21 +46,22 @@ workspace session state.
    for both subdomain checks. Manual deployments can run the same read-only probe.
 
    ```bash
-   bash infra/scripts/check-app-hosts.sh https://getresearchradar.com
+   bash infra/scripts/check-app-hosts.sh https://getresearchradar.com production
    ```
 
-   Expect a separate success line for each application. A single-host result means
-   the split is off. The probe checks TLS, host configuration, login documents,
-   API health and the old sign-in links. It never submits credentials.
+   Expect a separate success line for each application. Production requires both
+   subdomains and checks TLS, host configuration, root and login documents, and
+   API health. The probe never submits credentials or visits the public domain.
+   For development, pass the development origin and `development` to allow a
+   single host or discover split hosting from that origin.
 
 ## Verify the handoff
 
 - Confirm the six public routes still work. Check `/radar/register` and
   `/radar/login` from the existing public site and the Webflow preview once the
   preview links target the environment under test.
-- Check an old digest link with a run selection, a password reset with a fragment,
-  and a billing return with query parameters. Page requests redirect temporarily
-  with HTTP 302. API and webhook requests stay on their original host.
+- Check direct workspace links for digest runs, password resets with a fragment,
+  and billing returns with query parameters.
 - With synthetic accounts in development, confirm registration and email
   verification, login, reload, password recovery, a digest email link and
   workspace navigation. Confirm the admin login refuses a subscriber and that
@@ -73,7 +74,9 @@ workspace session state.
 
 ## Roll back during coexistence
 
-Set `RADAR_HOST_MODE=single` and redeploy the same verified release to all services.
+If returning to a single host, use the manual deployment procedure with
+`RADAR_HOST_MODE=single` and the same verified release. The production workflow
+requires both application subdomains and will fail verification in single mode.
 Check the original public, workspace and admin URLs. Split-only URLs stop serving
 in single mode. Revert any direct app links or webhook changes before disabling
 the split. Keep the DNS records until cached links and outstanding reset or
@@ -81,12 +84,10 @@ checkout sessions are accounted for. No database rollback is required.
 
 ## Separate Webflow cutover
 
-Before moving the apex, update Webflow sign-in and registration links to the
-workspace host. Arrange redirects for old `/radar`, `/admin` and legacy bookmarks
-at the new public edge. Verify query strings and password reset fragments.
+Before moving the apex, confirm Webflow sign-in and registration links point
+directly to the workspace. The cutover does not rely on legacy redirects.
 Move the Stripe endpoint to the workspace with the matching signing secret and
 verify signed delivery, without relying on redirects for POST requests.
 Recheck contact delivery and confirm how plan updates, legal versions and consent
-records will stay in sync with the app. Move deployment health checks off the apex,
-including the current host discovery script. Then retire the public routes and
+records will stay in sync with the app. Then retire the public routes and
 apex certificate responsibility from Caddy in a subsequent release.

@@ -63,16 +63,22 @@ class WorkflowHardeningTests(unittest.TestCase):
         self.assertIn("docker pull", ci)
         self.assertIn('if: needs.changes.outputs.profile == \'full\'', ci)
 
-    def test_deployments_share_local_actions_and_development_checks_public_health(self):
+    def test_deployments_use_the_environment_specific_health_probe(self):
         dev = (WORKFLOWS / "deploy-development.yml").read_text()
         prod = (WORKFLOWS / "deploy-production.yml").read_text()
         for text in (dev, prod):
             self.assertIn("./.github/actions/verified-release", text)
             self.assertIn("./.github/actions/deploy-over-wireguard", text)
-        self.assertIn("DEV_PUBLIC_URL", dev)
+        self.assertIn("environment: development", dev)
+        self.assertIn("public-url: ${{ vars.DEV_PUBLIC_URL }}", dev)
+        self.assertIn("environment: production", prod)
+        self.assertIn("public-url: https://getresearchradar.com", prod)
         shared = (ACTIONS / "deploy-over-wireguard" / "action.yml").read_text()
-        self.assertIn("Verify public website and API", shared)
-        self.assertIn('"$base/health"', shared)
+        health = shared.split("id: health", 1)[1].split("    - name:", 1)[0]
+        self.assertIn("DEPLOY_ENVIRONMENT: ${{ inputs.environment }}", health)
+        self.assertIn("PUBLIC_URL: ${{ inputs.public-url }}", health)
+        self.assertIn('bash infra/scripts/check-app-hosts.sh "$PUBLIC_URL" "$DEPLOY_ENVIRONMENT"', health)
+        self.assertNotIn("curl ", health)
 
     def test_dependabot_tracks_github_action_pins(self):
         text = (ROOT / ".github/dependabot.yml").read_text()

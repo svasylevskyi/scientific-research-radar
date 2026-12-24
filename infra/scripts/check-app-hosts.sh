@@ -1,36 +1,61 @@
 #!/usr/bin/env bash
-# Read-only smoke test during coexistence with the application-hosted public site.
+# Production uses the public origin only to derive and verify the two application hosts.
 set -Eeuo pipefail
 base=${1%/}
+environment=${2-production}
 [[ "$base" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || { echo 'Expected an HTTPS origin.' >&2; exit 1; }
+[[ "$environment" == production || "$environment" == development ]] || { echo 'Unknown environment.' >&2; exit 1; }
 
 read_endpoint() {
-  # Never follow a redirect to a different host and accidentally count it as healthy.
-  curl --proto '=https' --fail --silent --show-error --location --max-redirs 0 \
-    --retry 5 --retry-connrefused --retry-delay 3 --max-time 15 "$1"
+  local response status
+  # Do not follow redirects, even if the destination returns a healthy response.
+  if ! response=$(curl --disable --proto '=https' --fail --silent --show-error \
+    --retry 5 --retry-connrefused --retry-delay 3 --max-time 15 --write-out $'\n%{http_code}' "$1"); then
+    echo "Request failed for $1" >&2
+    return 1
+  fi
+  status=${response##*$'\n'}
+  [[ "$status" == 200 ]] || { echo "Unexpected HTTP $status for $1" >&2; return 1; }
+  printf '%s' "${response%$'\n'*}"
 }
 
-config=$(read_endpoint "$base/radar-hosts.js")
-if [[ "$config" == *'window.radarPublicOrigin = null;' ]]; then
-  echo 'Single-host configuration detected.'
-  exit 0
+check_api() {
+  read_endpoint "$1/health" | python3 -c '
+import json, sys
+try:
+    health = json.load(sys.stdin)
+except ValueError:
+    raise SystemExit(f"Invalid health response from {sys.argv[1]}")
+if not isinstance(health, dict) or health.get("status") != "ok":
+    raise SystemExit(f"Unhealthy API at {sys.argv[1]}")
+' "$1/health"
+}
+
+expected="window.radarPublicOrigin = \"$base\";"
+if [[ "$environment" == development ]]; then
+  read_endpoint "$base/" >/dev/null
+  check_api "$base"
+  config=$(read_endpoint "$base/radar-hosts.js")
+  if [[ "$config" == *'window.radarPublicOrigin = null;' ]]; then
+    echo 'Single-host development website and API checks passed.'
+    exit 0
+  fi
+  [[ "$config" == "$expected" ]] || { echo "Unexpected configuration at $base/radar-hosts.js" >&2; exit 1; }
 fi
-[[ "$config" == "window.radarPublicOrigin = \"$base\";" ]] || { echo 'Unexpected host configuration.' >&2; exit 1; }
+
 for app in workspace admin; do
   target="https://$app.${base#https://}"
   login=/radar/login
   if [[ "$app" == admin ]]; then login=/admin/login; fi
-  app_config=$(read_endpoint "$target/radar-hosts.js")
-  [[ "$app_config" == "$config" ]] || { echo "Unexpected $app configuration." >&2; exit 1; }
-  page=$(read_endpoint "$target$login")
-  [[ "$page" == *'<div id="root">'* ]] || { echo "Missing $app login page." >&2; exit 1; }
-  read_endpoint "$target/health" | python3 -c '
-import json, sys
-if json.load(sys.stdin).get("status") != "ok":
-    raise SystemExit("Unhealthy API")
-'
-  redirect=$(curl --proto '=https' --fail --silent --show-error --max-time 15 --output /dev/null \
-    --write-out '%{http_code} %{redirect_url}' "$base$login?check=1")
-  [[ "$redirect" == "302 $target$login?check=1" ]] || { echo "Unexpected $app redirect." >&2; exit 1; }
-  echo "$app sign-in route, host configuration, API and legacy redirect passed."
+  config=$(read_endpoint "$target/radar-hosts.js")
+  [[ "$config" == "$expected" ]] || { echo "Unexpected configuration at $target/radar-hosts.js" >&2; exit 1; }
+  for path in / "$login"; do
+    page=$(read_endpoint "$target$path")
+    if [[ "$page" != *'<div id="root">'* || "$page" != *'src="/radar-hosts.js"'* ]]; then
+      echo "Missing application markup at $target$path" >&2
+      exit 1
+    fi
+  done
+  check_api "$target"
+  echo "$app root, sign-in route, host configuration and API checks passed."
 done

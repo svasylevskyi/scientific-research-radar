@@ -16,12 +16,12 @@ deployment.
 2. Let queued/running research finish, then choose **Actions → Deploy production →
    Run workflow → main**. The workflow selects the exact commit at dispatch time,
    validates its successful CI manifest, and deploys the pinned backend/web images.
-3. Check the workflow summary and public website/API checks, then follow **Verify**
+3. Check the workflow summary and both application health checks, then follow **Verify**
    below. Scheduled runs remain enabled. Production configuration and application
    secrets stay on the server.
 
 A failed or interrupted run requires inspection before retrying. There is no
-automatic rollback, including when the public checks fail after deployment.
+automatic rollback, including when the application checks fail after deployment.
 Changes to host scripts also require an intentional update of the root-owned
 operator checkout and any installed wrappers; the workflow does not update them.
 
@@ -77,14 +77,21 @@ checkout settings for this update.
 
 ```bash
 sudo env RADAR_ENVIRONMENT=production bash infra/scripts/status.sh
-curl --fail --silent --show-error https://getresearchradar.com/health
+bash infra/scripts/check-app-hosts.sh https://getresearchradar.com production
 sudo env RADAR_ENVIRONMENT=production bash infra/scripts/monitor.sh
 sudo cat /etc/radar/production.release
 RADAR_DEPLOYED_SHA=$(sudo awk '{print $1}' /etc/radar/production.release)
 sudo cat "/opt/radar/releases/$RADAR_DEPLOYED_SHA/image-digests"
 ```
 
-Confirm the recorded SHA and image digests match the selected CI manifest. Check
-the website, authenticated workspace, and independent uptime/heartbeat monitors.
+The production probe uses the public origin only to derive the workspace and
+admin hosts and check their configured public URL. It sends HTTPS GET requests
+directly to each app's root, sign-in page, `/radar-hosts.js` and `/health`.
+Both hosts must pass without redirects. A public site outage or DNS change
+does not affect these checks.
+
+Confirm the recorded SHA and image digests match the selected CI manifest.
+Check authenticated access separately. Monitor the public website independently
+and point external API monitors at the workspace and admin `/health` endpoints.
 Follow the release's acceptance checks, including a new digest run when research
 behavior changes. Refreshing an older run does not regenerate its saved output.
