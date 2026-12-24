@@ -68,11 +68,12 @@ export async function harness(options={}){
     catalogueError:'',accountError:'',sandbox:false,accountLoading:false,...options};
   const requests=[],destinations=[],refreshes=[],selectedChanges=[],replacements=[],resumes=[];const state=hooks();
   const api={plans(){},enrolmentPlans(){},async checkout(body){requests.push(body);if(settings.checkoutFailure)throw Error('provider error');
-    if(settings.pendingCheckout)await settings.pendingCheckout;return {url:'https://checkout.stripe.com/example'};},
+    if(settings.pendingCheckout)await settings.pendingCheckout;return {url:'https://checkout.stripe.com/example',new_checkout:settings.newCheckout};},
     async replaceCheckout(body){replacements.push(plain(body));if(settings.checkoutFailure)throw Error('provider error');if(settings.pendingCheckout)await settings.pendingCheckout;return {url:'https://checkout.stripe.com/replacement'};},
     async resumeCheckout(id,replacementId=null){resumes.push([id,replacementId]);if(settings.checkoutFailure)throw Error('provider error');if(settings.pendingCheckout)await settings.pendingCheckout;return {url:'https://checkout.stripe.com/resumed'};}
   };
   const definitions = await load('pages/PlansPage.tsx',{
+    '../analytics/workspace':{checkoutStarted:quote=>settings.onCheckout?.(quote)},
     react:state.react,'react-router-dom':{Link:'Link',Navigate:'Navigate',useNavigate:()=> (...args)=>destinations.push(args)},
     '../components/ResourceNotice':{ResourceNotice:'ResourceNotice'},'../components/MarketingHeader':{MarketingHeader:'MarketingHeader'},
     '../components/AppHeader':{AppHeader:'AppHeader'},'../components/BillingIntervalTabs':{BillingIntervalTabs:'BillingIntervalTabs'},

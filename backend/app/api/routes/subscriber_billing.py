@@ -3,6 +3,7 @@ from app.schemas.subscriber_responses import (
     BillingStatusRead,
     ChangeOptionsRead,
     ChangeRead,
+    CheckoutRedirectRead,
     NotificationsRead,
     PublicPlansRead,
     UpgradeOptionsRead,
@@ -55,13 +56,13 @@ def status(actor: CurrentUser, db: DbSession, settings: AppSettings, response: R
     return service.status(db, settings, actor.id)
 
 
-@router.post('/billing/checkout', response_model=RedirectRead, response_model_exclude_unset=True)
+@router.post('/billing/checkout', response_model=CheckoutRedirectRead, response_model_exclude_unset=True)
 def checkout(payload: Selection, actor: CurrentUser, db: DbSession, settings: AppSettings):
     limit(db, settings, actor)
     return call(db, service.checkout, settings, actor.id, payload.code, payload.revision, payload.interval)
 
 
-@router.post('/billing/checkout/replace', response_model=RedirectRead, response_model_exclude_unset=True)
+@router.post('/billing/checkout/replace', response_model=CheckoutRedirectRead, response_model_exclude_unset=True)
 def replace_checkout(payload: CheckoutReplacement, actor: CurrentUser, db: DbSession, settings: AppSettings):
     limit(db, settings, actor)
     return call(db, service.replace_checkout, settings, actor.id,

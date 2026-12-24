@@ -1,6 +1,7 @@
 import { apiRequest, refreshAccessToken, setAccessToken, withSessionLock, announceSignOut } from "./client";
 import type { AuthResponse, LoginInput, RegisterInput, User } from "../types/auth";
 import type { EmailVerification } from "../components/EmailVerificationForm";
+import type { ApiResponse } from "../types/api-contracts";
 
 function acceptSession(result: AuthResponse): AuthResponse {
   setAccessToken(result.access_token);
@@ -14,8 +15,9 @@ export const authApi = {
   resetPassword(token: string, password: string, password_confirmation: string): Promise<{ message: string }> {
     return apiRequest("/auth/reset-password", { method: "POST", body: { token, password, password_confirmation }, authenticate: false, retryAfterRefresh: false });
   },
-  async register(input: RegisterInput): Promise<EmailVerification> {
-    return apiRequest<EmailVerification>("/auth/register", {
+  async register(input: RegisterInput, onSuccessStatus: (status: number) => void) {
+    return apiRequest<ApiResponse<"/api/v1/auth/register", "post">>("/auth/register", {
+      onSuccessStatus,
       method: "POST",
       body: input,
       authenticate: false,
@@ -29,8 +31,9 @@ export const authApi = {
     });
   },
 
-  async confirmRegistration(id: string, code: string): Promise<AuthResponse> {
+  async confirmRegistration(id: string, code: string, onSuccessStatus: (status: number) => void): Promise<AuthResponse> {
     return withSessionLock(async () => acceptSession(await apiRequest<AuthResponse>(`/auth/register/${id}/confirm`, {
+      onSuccessStatus,
       method: "POST", body: { code }, authenticate: false, retryAfterRefresh: false,
     })));
   },

@@ -89,6 +89,9 @@ def test_confirmed_replacement_expires_then_creates_and_retains_history(client, 
     result = client.post(ROOT + '/checkout/replace', headers=auth, json=body(original, code, interval))
     assert result.status_code == 200, result.text
     assert result.json()['url'].endswith('cs_test_2')
+    assert result.json()['new_checkout']['code'] == code
+    assert result.json()['new_checkout']['interval'] == interval
+    assert result.json()['new_checkout']['net_amount_minor'] == (9000 if interval == 'annual' else 900)
     assert provider.sessions['cs_test_1']['status'] == 'expired'
     assert provider.expirations == ['cs_test_1']
     writes = [(method, path) for method, path, *_ in provider.calls[before:] if method == 'POST']
@@ -169,6 +172,7 @@ def test_ambiguous_expiration_reconciles_before_creating(client, pending, db_ses
     resumed = client.post(ROOT + '/resume', headers=auth, json={
         'expected_attempt_id': original['id'], 'expected_replacement_id': state['replacement']['id']})
     assert resumed.status_code == 200, resumed.text
+    assert 'new_checkout' not in resumed.json()
     assert len(provider.sessions) == 2
     with db_session_factory() as db:
         assert billing.latest(db, uid).checkout_id == 'cs_test_2'
@@ -217,6 +221,7 @@ def test_successor_timeout_uses_same_durable_successor_and_idempotency_key(clien
         assert successor.checkout_status == 'creating' and str(successor.id) != original['id']
     retry = client.post(ROOT + '/checkout/replace', headers=auth, json=body(original))
     assert retry.status_code == 200, retry.text
+    assert 'new_checkout' not in retry.json()
     assert len(provider.sessions) == 2
     state = client.get(ROOT, headers=auth).json()
     assert state['attempt']['code'] == 'researcher'
@@ -227,7 +232,9 @@ def test_repeated_replacement_does_not_expire_unrelated_successor(client, pendin
     _, auth, provider, original = pending
     first = client.post(ROOT + '/checkout/replace', headers=auth, json=body(original))
     assert first.status_code == 200
-    assert client.post(ROOT + '/checkout/replace', headers=auth, json=body(original)).json() == first.json()
+    assert 'new_checkout' in first.json()
+    repeated = client.post(ROOT + '/checkout/replace', headers=auth, json=body(original))
+    assert repeated.json() == {'url': first.json()['url']}
     assert client.post(ROOT + '/checkout/replace', headers=auth, json=body(original, 'professional')).status_code == 409
     second_original = client.get(ROOT, headers=auth).json()['attempt']
     assert client.post(ROOT + '/checkout/replace', headers=auth, json=body(second_original, 'professional')).status_code == 200

@@ -32,6 +32,10 @@ def age_challenge(factory, challenge_id, *, expire=False):
 def test_registration_requires_email_and_code_is_one_time(client, db_session_factory):
     pending = client.post("/api/v1/auth/register", json=PAYLOAD)
     assert pending.status_code == 202
+    assert pending.json()["new_challenge"] is True
+    repeated = client.post("/api/v1/auth/register", json=PAYLOAD)
+    assert repeated.status_code == 202
+    assert repeated.json() == {**pending.json(), "new_challenge": False}
     assert "access_token" not in pending.json()
     assert "research_radar_refresh" not in pending.cookies
     challenge_id = pending.json()["id"]
@@ -265,12 +269,13 @@ def test_concurrent_requests_only_apply_once(db_session_factory, monkeypatch, ac
     settings = Settings()
     with factory() as db:
         from app.services.public_content_service import legal_document_version
-        challenge = EmailVerificationService(db, settings).start(
+        challenge, created = EmailVerificationService(db, settings).start(
             email=PAYLOAD["email"], full_name=PAYLOAD["full_name"], password=PAYLOAD["password"],
             legal_agreement_at=datetime.now(UTC),
             terms_version=legal_document_version(db, "terms"),
             privacy_version=legal_document_version(db, "privacy"),
         )
+        assert created
         challenge_id = challenge.id
         if action == "resend":
             challenge.sent_at = datetime.now(UTC) - timedelta(seconds=61)

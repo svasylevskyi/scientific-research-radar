@@ -10,6 +10,7 @@ import hmac
 import json
 import time
 from datetime import datetime, timezone
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import select, update
@@ -215,6 +216,22 @@ def replacement_pending(row):
     return bool(row and (row.replacement_intent or {}).get("state") == "pending")
 
 
+def _checkout_quote(value, code, interval, expected_minor):
+    """Only describe an unambiguous single-item, tax-inclusive EUR quote."""
+    details = value.get("total_details")
+    if not isinstance(details, dict) or value.get("currency") != "eur":
+        return None
+    total, subtotal = value.get("amount_total"), value.get("amount_subtotal")
+    tax, discount, shipping = (details.get("amount_" + k) for k in ("tax", "discount", "shipping"))
+    if "amount_shipping" in details and shipping is None and not value.get("shipping_cost"):
+        shipping = 0  # Stripe returns null when shipping is not applicable.
+    if (any(type(n) is not int or n < 0 for n in (total, subtotal, tax, discount, shipping))
+            or shipping or subtotal != expected_minor or total != subtotal - discount or total <= tax):
+        return None
+    return {"code": code, "interval": interval, "currency": "EUR",
+            "net_amount_minor": total - tax, "sandbox": not value["livemode"]}
+
+
 def start_checkout(db, settings, user_id, revision, interval, *, client=None, code="explorer", subscriber=False,
                    expected_attempt_id=None, replacement_source_id=None):
     ensure_database_mode(db, settings)
@@ -262,8 +279,14 @@ def start_checkout(db, settings, user_id, revision, interval, *, client=None, co
                 db.commit()
                 raise Error("The saved checkout has finished. Refresh before choosing again.", 409)
             row = None
+    # Only the request allocating a new attempt can describe it as new. Retries,
+    # concurrent handoffs and resumed sessions still return just the redirect.
+    expected_minor = None
     if row is None:
         plan, price = checkout_plan(db, client, code, revision, interval, subscriber=subscriber)
+        if subscriber and plan.configuration["currency"].upper() == "EUR":
+            price_key = "monthly_price" if interval == "monthly" else "annual_price"
+            expected_minor = int(Decimal(plan.configuration[price_key]) * 100)
         attempt_id = uuid4()
         base = billing_return_url(settings, subscriber)
         params = {"mode": "subscription", "payment_method_types[0]": "card",
@@ -307,7 +330,12 @@ def start_checkout(db, settings, user_id, revision, interval, *, client=None, co
     db.commit()
     if row.checkout_status != "open":
         raise Error("Checkout has finished. Refresh its saved status.", 409)
-    return {"url": redirect_url(value.get("url"), "checkout.stripe.com")}
+    url = redirect_url(value.get("url"), "checkout.stripe.com")
+    if expected_minor is not None:
+        quote = _checkout_quote(value, code, interval, expected_minor)
+        if quote:
+            return {"url": url, "new_checkout": quote}
+    return {"url": url}
 
 
 def refresh(db, settings, user_id, *, client=None):

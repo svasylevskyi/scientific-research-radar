@@ -2680,6 +2680,25 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** CheckoutQuoteRead */
+        CheckoutQuoteRead: {
+            /** Code */
+            code: string;
+            /**
+             * Currency
+             * @constant
+             */
+            currency: "EUR";
+            /**
+             * Interval
+             * @enum {string}
+             */
+            interval: "monthly" | "annual";
+            /** Net Amount Minor */
+            net_amount_minor: number;
+            /** Sandbox */
+            sandbox: boolean;
+        };
         /** CheckoutRecovery */
         CheckoutRecovery: {
             /**
@@ -2689,6 +2708,12 @@ export interface components {
             attempt_id: string;
             /** Checkout Id */
             checkout_id: string;
+        };
+        /** CheckoutRedirectRead */
+        CheckoutRedirectRead: {
+            new_checkout?: components["schemas"]["CheckoutQuoteRead"] | null;
+            /** Url */
+            url: string;
         };
         /** CheckoutReplacement */
         CheckoutReplacement: {
@@ -4449,6 +4474,33 @@ export interface components {
             password: string;
             /** Password Confirmation */
             password_confirmation: string;
+        };
+        /** RegistrationRead */
+        RegistrationRead: {
+            /**
+             * Code Expires At
+             * Format: date-time
+             */
+            code_expires_at: string;
+            /** Email */
+            email: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** New Challenge */
+            new_challenge: boolean;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
         };
         /** RemainingRead */
         RemainingRead: {
@@ -7551,7 +7603,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VerificationRead"];
+                    "application/json": components["schemas"]["RegistrationRead"];
                 };
             };
             /** @description Validation Error */
@@ -8427,7 +8479,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RedirectRead"];
+                    "application/json": components["schemas"]["CheckoutRedirectRead"];
                 };
             };
             /** @description Validation Error */
@@ -8460,7 +8512,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RedirectRead"];
+                    "application/json": components["schemas"]["CheckoutRedirectRead"];
                 };
             };
             /** @description Validation Error */

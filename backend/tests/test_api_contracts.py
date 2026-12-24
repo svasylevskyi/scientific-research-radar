@@ -27,7 +27,7 @@ def test_openapi_exposes_nested_success_contracts_and_request_types():
     checkout = document["paths"]["/api/v1/subscription/billing/checkout"]["post"]
     assert checkout["responses"]["200"]["content"]["application/json"]["schema"][
         "$ref"
-    ].endswith("/RedirectRead")
+    ].endswith("/CheckoutRedirectRead")
     assert checkout["requestBody"]["content"]["application/json"]["schema"][
         "$ref"
     ].endswith("/Selection")

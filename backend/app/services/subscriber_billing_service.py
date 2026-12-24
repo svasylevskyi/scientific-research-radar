@@ -81,7 +81,9 @@ def replace_checkout(db, settings, uid, expected_attempt_id, code, revision, int
 
 
 def resume(db, settings, uid, expected_attempt_id=None, expected_replacement_id=None):
-    return replacement.resume(db, settings, uid, expected_attempt_id, expected_replacement_id)
+    # Resuming a pending replacement may complete a previously interrupted creation.
+    result = replacement.resume(db, settings, uid, expected_attempt_id, expected_replacement_id)
+    return {"url": result["url"]}
 
 
 def refresh(db, settings, uid):

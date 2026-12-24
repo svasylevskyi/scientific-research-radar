@@ -72,9 +72,15 @@ def test_subscriber_checkout_and_resume_are_owner_scoped(client, subscriber, db_
     response = client.post(URL + '/billing/checkout', headers=auth, json=selection)
     assert response.status_code == 200, response.text
     assert response.json()['url'].startswith('https://checkout.stripe.com/')
+    assert response.json()['new_checkout'] == {
+        'code': 'explorer', 'interval': 'monthly', 'currency': 'EUR',
+        'net_amount_minor': 900, 'sandbox': True,
+    }
+    repeated = client.post(URL + '/billing/checkout', headers=auth, json=selection)
+    assert repeated.json() == {'url': response.json()['url']}
     state = client.get(URL + '/billing', headers=auth).json()
     assert state['resume_allowed'] and not state['checkout_allowed']
-    assert client.post(URL + '/billing/resume', headers=auth).status_code == 200
+    assert client.post(URL + '/billing/resume', headers=auth).json() == {'url': response.json()['url']}
     with db_session_factory() as db:
         row = billing.latest(db, uid)
         assert row.parameters['success_url'] == 'https://radar.example/radar/subscription?stripe_return=checkout'
@@ -85,6 +91,19 @@ def test_subscriber_checkout_and_resume_are_owner_scoped(client, subscriber, db_
     assert client.post(URL + '/billing/portal', headers=other).status_code == 409
     assert client.post(URL + '/billing/resume', headers=other).status_code == 409
     assert client.post(URL + '/billing/checkout', headers=other, json=selection).status_code == 403
+
+
+def test_new_checkout_quote_excludes_tax_discounts_and_untrusted_fields():
+    details = dict(amount_tax=150, amount_discount=100, amount_shipping=0)
+    session = dict(currency='eur', amount_total=800, amount_subtotal=900,
+                   total_details=details, livemode=True, customer='private')
+    assert billing._checkout_quote(session, 'explorer', 'monthly', 900) == {
+        'code': 'explorer', 'interval': 'monthly', 'currency': 'EUR',
+        'net_amount_minor': 650, 'sandbox': False,
+    }
+    for fields in [dict(currency='usd'), dict(amount_total=999), dict(total_details=None),
+                   dict(total_details={**details, 'amount_tax': False}), dict(amount_subtotal=0)]:
+        assert billing._checkout_quote({**session, **fields}, 'explorer', 'monthly', 900) is None
 
 
 @pytest.mark.parametrize('change', ['hidden', 'stale', 'trial', 'mismatch'])

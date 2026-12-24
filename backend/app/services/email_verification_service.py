@@ -63,7 +63,8 @@ class EmailVerificationService:
         self, *, email: str, full_name: str | None = None, password: str | None = None,
         user: User | None = None, legal_agreement_at: datetime | None = None,
         terms_version: str | None = None, privacy_version: str | None = None,
-    ) -> EmailVerification:
+    ) -> tuple[EmailVerification, bool]:
+        """Return the challenge and whether this call actually started it."""
         # Also releases expired email reservations when the periodic cleaner is offline.
         cleanup_expired(self.db)
         if user:
@@ -79,12 +80,12 @@ class EmailVerificationService:
             same_registration = (user is None and pending.user_id is None and password is not None
                                  and verify_password(password, pending.password_hash))
             if same_owner:
-                return pending
+                return pending, False
             if same_registration:
                 # A registration can be resumed only for the same legal-document
                 # versions. If Terms/Privacy changed, require a fresh affirmative act.
                 if pending.terms_version == terms_version and pending.privacy_version == privacy_version:
-                    return pending
+                    return pending, False
                 self.db.delete(pending)
                 self.db.flush()
             else:
@@ -117,7 +118,7 @@ class EmailVerificationService:
         except Exception:
             self.db.rollback()
             raise
-        return challenge
+        return challenge, True
 
     def _lock(self, challenge_id: UUID, user: User | None, *, consume_attempt=False) -> EmailVerification:
         if user:

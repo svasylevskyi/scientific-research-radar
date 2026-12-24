@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app.schemas.api_common import EntitlementsRead, RemainingRead, Timestamp, UsageRead
+from app.schemas.api_common import EntitlementsRead, RedirectRead, RemainingRead, Timestamp, UsageRead
 
 
 class PublicPlanRead(EntitlementsRead):
@@ -23,6 +23,19 @@ class PublicPlanRead(EntitlementsRead):
 class PublicPlansRead(BaseModel):
     items: list[PublicPlanRead]
     sandbox: bool
+
+
+class CheckoutQuoteRead(BaseModel):
+    code: str
+    interval: Literal["monthly", "annual"]
+    currency: Literal["EUR"]
+    net_amount_minor: int
+    sandbox: bool
+
+
+class CheckoutRedirectRead(RedirectRead):
+    # Omitted for reused sessions and when the quoted net amount is uncertain.
+    new_checkout: CheckoutQuoteRead | None = None
 
 
 class BillingAttemptRead(BaseModel):

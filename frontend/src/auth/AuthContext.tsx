@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { authApi } from "../api/auth";
+import { registrationConfirmed, registrationStarted } from "../analytics/workspace";
 import { site } from "../appHosts";
 import { ApiError, AUTH_EXPIRED_EVENT } from "../api/client";
 import type { LoginInput, RegisterInput, User } from "../types/auth";
@@ -85,11 +86,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const register = useCallback(async (input: RegisterInput) => {
-    return authApi.register(input);
+    let status = 0;
+    const { new_challenge, ...challenge } = await authApi.register(input, value => { status = value; });
+    if (challenge.id) registrationStarted(status, new_challenge);
+    return challenge;
   }, []);
 
   const confirmRegistration = useCallback(async (id: string, code: string) => {
-    const session = await authApi.confirmRegistration(id, code);
+    let status = 0;
+    const session = await authApi.confirmRegistration(id, code, value => { status = value; });
+    if (session?.user?.id && session.access_token) registrationConfirmed(status);
     stopInitialization.current();
     setIsInitializing(false);
     setInitializationError(null);

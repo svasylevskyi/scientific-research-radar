@@ -71,6 +71,18 @@ test('first subscription and Free upgrades open Continue to Payment with a conta
  assert.equal(button(tree,'Cancel').props.color,undefined);assert.equal(app.requests.length,0);
  pay.props.onClick();await tick();assert.deepEqual(plain(app.requests),[{code:'explorer',revision:7,interval:'monthly'}]);
 });
+test('only a new matching quote reaches analytics after a successful Stripe handoff',async()=>{
+ const quote={code:'explorer',interval:'monthly',net_amount_minor:800,currency:'EUR',sandbox:true};
+ for (const [result,failure] of [[quote,false],[undefined,false],[{...quote,interval:'annual'},false],[quote,true]]) {
+  const events=[];
+  const app=await harness({newCheckout:result,checkoutFailure:failure,onCheckout:value=>events.push([value,app.destinations.length])});
+  button(app.render(),'Upgrade to Explorer').props.onClick();
+  assert.deepEqual(events,[]);
+  const pay=button(app.render(),'Continue to Payment');
+  pay.props.onClick();pay.props.onClick();await tick();
+  assert.deepEqual(events,result===quote&&!failure?[[quote,1]]:[]);
+ }
+});
 test('merely rendering or browsing card options makes no transaction requests',async()=>{
  const app=await dialogHarness();app.render();app.render();assert.deepEqual(app.calls,[]);
 });
