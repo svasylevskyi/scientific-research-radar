@@ -51,7 +51,7 @@ jobs:
     if: vars.PROD_SSH_DEPLOY_ENABLED == 'true'
     environment:
       name: production
-      url: https://getresearchradar.com
+      url: https://workspace.getresearchradar.com
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
@@ -72,4 +72,5 @@ jobs:
           known-hosts: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
           backend-digest: ${{ needs.release.outputs.backend_digest }}
           web-digest: ${{ needs.release.outputs.web_digest }}
+          # Naming base for workspace and admin. The probe never requests this origin.
           public-url: https://getresearchradar.com
