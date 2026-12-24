@@ -20,17 +20,8 @@ def request_settings(
 
     origin = request_origin(request)
     path = request.url.path.rstrip("/")
-    if origin == settings.frontend_base_url:
-        # Keep the existing public site and signed Stripe webhook online during migration.
-        allowed = (
-            request.method == "GET" and (
-                path.startswith("/api/v1/content/") or path == "/api/v1/subscription/plans"
-            )
-            or request.method == "POST" and path in {
-                "/api/v1/contact", "/api/v1/webhooks/stripe", "/api/v1/webhooks/stripe-sandbox",
-            }
-        )
-    elif origin == settings.workspace_base_url:
+    # Webflow is an allowed origin for contact submissions, never an API host.
+    if origin == settings.workspace_base_url:
         allowed = not path.startswith("/api/v1/admin/")
     elif origin == settings.admin_base_url:
         allowed = (

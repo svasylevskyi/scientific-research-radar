@@ -74,7 +74,7 @@ def test_no_cross_origin_access_to_other_routes_or_credentials(split_site, db_se
     headers = {"Origin": PREVIEW}
     assert client.post(CONTACT, headers=headers, data=PAYLOAD).status_code == 403
     assert client.post(WORKSPACE + "/api/v1/auth/login", headers=headers, json={}).status_code == 403
-    assert client.post(PUBLIC + "/api/v1/contact", headers=headers, json=PAYLOAD).status_code == 403
+    assert client.post(PUBLIC + "/api/v1/contact", headers=headers, json=PAYLOAD).status_code == 400
     with db_session_factory() as db:
         assert db.scalar(select(ContactMessage)) is None
 

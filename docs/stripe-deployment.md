@@ -74,7 +74,7 @@ In Stripe Workbench → Webhooks, create a **snapshot event** destination for
 **Your account**, pointing to:
 
 ```text
-https://YOUR_PRODUCTION_HOST/api/v1/webhooks/stripe
+https://workspace.getresearchradar.com/api/v1/webhooks/stripe
 ```
 
 Select these events:

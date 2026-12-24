@@ -13,6 +13,9 @@ ENV
 # HTTP is limited to this disposable CI override; deployed cookies remain Secure.
 cat > "$RUNNER_TEMP/compose-ci.yaml" <<'YAML'
 services:
+  web:
+    # CI only needs HTTP. Let Docker allocate a free loopback port.
+    ports: !override ["127.0.0.1::80"]
   ops:
     environment:
       FRONTEND_BASE_URL: http://localhost
@@ -42,10 +45,19 @@ case ${1:-} in
   *) echo 'Usage: ci-smoke.sh [--prebuilt]' >&2; exit 1;;
 esac
 dc config --quiet
-# Validate both Caddy configurations without starting a TLS listener or requesting certificates.
+# Check the actual certificate hostnames in the image. A redirect to the public
+# domain is expected, but a site block for it would restart certificate renewal.
 for host_mode in single split; do
   docker run --rm -e PUBLIC_HOST=radar.example -e "RADAR_HOST_MODE=$host_mode" "$WEB_IMAGE" \
-    caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+    caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile | python3 -c '
+import json, sys
+servers = json.load(sys.stdin)["apps"]["http"]["servers"]
+hosts = {host for server in servers.values() for route in server["routes"]
+         for match in route["match"] for host in match["host"]}
+expected = {"radar.example"} if sys.argv[1] == "single" else {"workspace.radar.example", "admin.radar.example"}
+if hosts != expected:
+    raise SystemExit(f"Unexpected Caddy hosts for {sys.argv[1]}: {hosts}")
+' "$host_mode"
 done
 dc up -d --wait db mailpit
 dc run --rm --no-deps -T ops alembic upgrade head
@@ -56,8 +68,9 @@ dc run --rm --no-deps -T ops python -m app.ops configuration base
 dc run --rm --no-deps -T ops python -m app.ops active
 dc run --rm --no-deps -T ops alembic upgrade head
 test "$(dc ps -q api)" = "$api_id"
-curl --fail --retry 5 --retry-delay 2 http://localhost/health
-curl --fail http://localhost/ | grep -q '<div id="root">'
+web_address=$(dc port web 80)
+curl --fail --retry 5 --retry-delay 2 -H 'Host: localhost' "http://$web_address/health"
+curl --fail -H 'Host: localhost' "http://$web_address/" | grep -q '<div id="root">'
 # Exercise the actual operator scripts against this disposable project.
 sha=$(git rev-parse HEAD)
 docker tag "$BACKEND_IMAGE" "ghcr.io/svasylevskyi/scientific-research-radar-backend:$sha"

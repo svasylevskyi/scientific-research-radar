@@ -1,10 +1,9 @@
-# Roll out the workspace and admin hosts
+# Workspace and admin hosting
 
-This release keeps the six public pages on the existing server. It adds an optional
-second and third hostname to the same Caddy instance, React build and FastAPI
-service. The database, users, roles, queues and scheduler stay in place. There
-is no schema migration for the split. The [Webflow contact form](contact-messages.md)
-can send anonymous messages to the workspace API while the public site stays online.
+Webflow serves the public domain and redirects www to it. In split mode Caddy
+serves only the two application hosts below and manages only their certificates.
+The public origin is still needed for navigation, contact CORS and URL generation.
+The database, user directory, workers and scheduler stay in place.
 
 | Host with split mode enabled | Entry points | Session |
 | --- | --- | --- |
@@ -19,7 +18,7 @@ host's session. Password reset is account-wide and invalidates existing sessions
 When changing modes, expect to sign in again. The public site does not read
 workspace session state.
 
-## Enable the split before changing the public website
+## Deploy split hosting
 
 1. Rehearse on an isolated development domain with two available subdomains,
    synthetic users, a captured inbox and sandbox billing. Use the same verified
@@ -27,7 +26,7 @@ workspace session state.
    `single`, the existing single-host routes remain available.
 2. Create DNS records for `workspace` and `admin` pointing directly to the
    current application server. Use A records and add AAAA only for working IPv6.
-   Avoid CNAMEs to the public domain because it will move to Webflow. Keep the
+   Avoid CNAMEs to the public domain hosted by Webflow. Keep the
    apex, www, mail and Webflow records unchanged. Verify public DNS resolution,
    access to ports 80 and 443, and certificate issuance eligibility for both names.
 3. For an approved release, set the following values together in the server's
@@ -58,8 +57,8 @@ workspace session state.
 ## Verify the handoff
 
 - Confirm the six public routes still work. Check `/radar/register` and
-  `/radar/login` from the existing public site and the Webflow preview once the
-  preview links target the environment under test.
+  `/radar/login` from Webflow. Check that the app hosts redirect public
+  document paths back to the public origin and preserve query strings.
 - Check direct workspace links for digest runs, password resets with a fragment,
   and billing returns with query parameters.
 - With synthetic accounts in development, confirm registration and email
@@ -67,27 +66,26 @@ workspace session state.
   workspace navigation. Confirm the admin login refuses a subscriber and that
   regular and super-admin permissions are preserved. Check independent logout.
 - Use the sandbox to verify checkout success, cancellation and portal returns
-  on the originating app. Keep the existing signed Stripe webhook active during
-  this phase. The workspace also accepts `/api/v1/webhooks/stripe` for migration.
-  The legacy browser acceptance runner limits each session to one origin.
-  Keep that guard enabled and test cross-host transitions separately.
+  on the originating app. Point Stripe directly at
+  `https://workspace.getresearchradar.com/api/v1/webhooks/stripe` in production.
+  Keep the matching signing secret and check signed delivery.
+- Keep the [Webflow form](contact-messages.md) on the anonymous workspace contact
+  API. Check the workspace catalogue against Webflow when prices change.
+  Coordinate [legal revisions](admin-public-content.md) with Webflow publishing.
 
-## Roll back during coexistence
+## Deployment boundaries and rollback
 
-If returning to a single host, use the manual deployment procedure with
-`RADAR_HOST_MODE=single` and the same verified release. The production workflow
-requires both application subdomains and will fail verification in single mode.
-Check the original public, workspace and admin URLs. Split-only URLs stop serving
-in single mode. Revert any direct app links or webhook changes before disabling
-the split. Keep the DNS records until cached links and outstanding reset or
-checkout sessions are accounted for. No database rollback is required.
+The verified web image has separate document roots. Single-host development
+uses `/srv/single`, including local public pages for isolated acceptance tests.
+Split hosting uses only `/srv/split`, built with `npm run build:split`. This
+bundle excludes the marketing routes and sample gallery. Workspace plans,
+contact, registration and admin revision history remain available. App hosts
+send `X-Robots-Tag: noindex`. Webflow controls public indexing.
 
-## Separate Webflow cutover
-
-Before moving the apex, confirm Webflow sign-in and registration links point
-directly to the workspace. The cutover does not rely on legacy redirects.
-Move the Stripe endpoint to the workspace with the matching signing secret and
-verify signed delivery, without relying on redirects for POST requests.
-Recheck contact delivery and confirm how plan updates, legal versions and consent
-records will stay in sync with the app. Then retire the public routes and
-apex certificate responsibility from Caddy in a subsequent release.
+Leave `RADAR_HOST_MODE=split` and `PUBLIC_HOST` unchanged when deploying this
+cleanup. No schema migration, DNS update or certificate deletion is needed.
+If an app regression requires rollback, use the [production deployment
+runbook](production-deployment.md) with the previous compatible verified release
+and keep both subdomains active. The pre-cleanup release also configures the
+public hostname in Caddy, so check its certificate logs. Roll back website
+content separately in Webflow. Reverting app images does not move public DNS.

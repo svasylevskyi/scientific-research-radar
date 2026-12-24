@@ -10,7 +10,7 @@
 		reverse_proxy api:8000
 	}
 	handle {
-		root * /srv
+		root * /srv/{args[0]}
 		try_files {path} /index.html
 		file_server
 	}
@@ -19,17 +19,18 @@
 (single) {
 	{$PUBLIC_HOST} {
 		header /radar-hosts.js Cache-Control no-store
-		import radar
+		import radar single
 	}
 }
 
 (split_site) {
+	header X-Robots-Tag "noindex"
 	handle /radar-hosts.js {
 		header Content-Type application/javascript
 		header Cache-Control no-store
 		respond `window.radarPublicOrigin = "https://{$PUBLIC_HOST}";`
 	}
-	import radar
+	import radar split
 }
 
 (to_workspace) {
@@ -51,18 +52,12 @@
 (to_public) {
 	@public {
 		method GET HEAD
-		path /about /contact /plans /privacy /terms
+		path /about /about/ /contact /contact/ /plans /plans/ /privacy /privacy/ /terms /terms/
 	}
 	redir @public https://{$PUBLIC_HOST}{uri} 302
 }
 
 (split) {
-	{$PUBLIC_HOST} {
-		import to_workspace
-		import to_admin
-		import split_site
-	}
-
 	workspace.{$PUBLIC_HOST} {
 		import to_public
 		import to_admin

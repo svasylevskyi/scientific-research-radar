@@ -1,4 +1,4 @@
-"""Exercise the same FastAPI instance from three explicitly configured origins."""
+"""Exercise the two application hosts and reject requests addressed to the public site."""
 import pytest
 from pydantic import ValidationError
 
@@ -45,25 +45,28 @@ def test_single_host_is_default_and_split_urls_are_explicit(split):
         Settings(frontend_base_url=PUBLIC, radar_host_mode="split", refresh_cookie_secure=False)
 
 
-def test_public_api_and_webhook_compatibility(client, split):
-    assert client.get(PUBLIC + "/api/v1/content/about").status_code == 200
-    assert client.get(PUBLIC + "/api/v1/subscription/plans").status_code == 200
-    assert client.post(PUBLIC + "/api/v1/contact", headers={"Origin": PUBLIC}, json={
-        "name": "Visitor", "email": "visitor@example.com", "message": "Test contact",
-    }).status_code == 201
-    body, signature = signed(event({}, event_type="test.unhandled"))
-    for base in (PUBLIC, WORKSPACE):
-        for endpoint in ("stripe", "stripe-sandbox"):
-            # Unsigned deliveries must reach the signature check without any redirect.
-            result = client.post(base + "/api/v1/webhooks/" + endpoint, content=b"{}")
-            assert result.status_code == 400
-            assert "signature" in result.json()["detail"]
-            verified = client.post(base + "/api/v1/webhooks/" + endpoint, content=body, headers=signature)
-            assert verified.status_code == 200 and verified.json()["received"] is True
-    assert client.post(ADMIN + "/api/v1/webhooks/stripe").status_code == 404
-    assert client.post(PUBLIC + "/api/v1/auth/login", json={}).status_code == 404
-    assert client.get(PUBLIC + "/api/v1/users/me").status_code == 404
+def test_public_domain_is_no_longer_an_application_host(client, split):
+    for path in ("/content/about", "/subscription/plans", "/users/me"):
+        assert client.get(PUBLIC + "/api/v1" + path).status_code == 400
+    for path in ("/contact", "/webhooks/stripe", "/webhooks/stripe-sandbox", "/auth/login"):
+        result = client.post(PUBLIC + "/api/v1" + path, headers={"Origin": PUBLIC}, json={})
+        assert result.status_code == 400
+        assert result.json()["detail"] == "Unrecognized application host"
     assert client.get("https://other.example/api/v1/users/me").status_code == 400
+
+
+def test_workspace_catalogue_and_signed_webhooks(client, split):
+    assert client.get(WORKSPACE + "/api/v1/content/about").status_code == 200
+    assert client.get(WORKSPACE + "/api/v1/subscription/plans").status_code == 200
+    body, signature = signed(event({}, event_type="test.unhandled"))
+    for endpoint in ("stripe", "stripe-sandbox"):
+        url = WORKSPACE + "/api/v1/webhooks/" + endpoint
+        result = client.post(url, content=b"{}")
+        assert result.status_code == 400
+        assert "signature" in result.json()["detail"]
+        verified = client.post(url, content=body, headers=signature)
+        assert verified.status_code == 200 and verified.json()["received"] is True
+    assert client.post(ADMIN + "/api/v1/webhooks/stripe").status_code == 404
 
 
 def test_registration_recovery_and_origin_isolation(client, split):

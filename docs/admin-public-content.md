@@ -1,16 +1,18 @@
 # Admin-managed public content
 
-About, Privacy and Terms can be published from **Admin → Site content** without an
-application redeploy. Only the super-admin can publish; ordinary admins may read
-the versioned API but the page is not exposed in their navigation.
+**Admin → Site content** manages Radar's About, Privacy and Terms revisions.
+Only the super-admin can publish. Ordinary admins may read the versioned API.
+In split mode Webflow owns the public pages. Publishing a Radar revision does
+not change Webflow. Coordinate reviewed legal updates on both systems so that
+[registration](registration-legal-agreement.md) records the versions people read.
 
 ## Storage and publishing
 
 The application stores append-only revisions in `public_content_revisions`.
-Until a page has its first saved revision, the public website uses the built-in
+Until a page has its first saved revision, the single-host website uses the built-in
 copy shipped with the frontend. The editor starts from that same built-in copy.
-**Save & publish** creates the next immutable revision and the public page begins
-using it on its next read.
+**Save & publish** creates the next immutable revision. The single-host page
+uses it on its next read.
 
 Publishing is immediate. There is no draft workflow in this increment. The
 required change note is stored with the publishing administrator and timestamp

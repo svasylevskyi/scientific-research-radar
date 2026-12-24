@@ -18,6 +18,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { AppHeader } from "../components/AppHeader";
+import { site } from "../appHosts";
 import { AdminPageHeading } from "../components/AdminSupport";
 import { aboutDefaultContent } from "./AboutPage";
 import { legalDefaultContent } from "./LegalPage";
@@ -167,7 +168,10 @@ export function AdminContentPagesPage() {
           metadata: saved,
         },
       }));
-      setNotice({ severity: "success", message: `${labels[active]} published as revision ${saved.revision}. The public page now uses this content.` });
+      const next = site === "single"
+        ? "The public page now uses this content."
+        : "Publish the matching page separately in Webflow.";
+      setNotice({ severity: "success", message: `${labels[active]} published as revision ${saved.revision}. ${next}` });
     } catch (error) {
       const message = error instanceof ApiError && error.status === 409
         ? "This page changed after you opened it. Copy any unsaved text you need, then reload before publishing."
@@ -190,7 +194,9 @@ export function AdminContentPagesPage() {
       <AdminPageHeading
         title="Site content"
         icon={<ArticleRoundedIcon color="primary" />}
-        description="Edit the public About, Privacy, and Terms pages. Publishing creates an immutable revision and updates the public page immediately; no application redeploy is needed."
+        description={site === "single"
+          ? "Publishing creates an immutable revision and updates the public page immediately."
+          : "Publishing saves a Radar revision. Registration records the current Privacy and Terms versions. Edit the public pages separately in Webflow."}
       />
 
       <Alert severity="warning" sx={{ mb: 3 }}>

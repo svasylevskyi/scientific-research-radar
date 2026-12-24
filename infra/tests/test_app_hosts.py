@@ -88,10 +88,14 @@ class DeploymentChecks(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertCountEqual(requests, dev)
-        result, requests = self.probe(BASE, "development", ALLOW_PUBLIC="1")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        for url in [*dev, WORKSPACE + "/health", ADMIN + "/health"]:
-            self.assertIn(url, requests)
+        for overrides in ({}, {"ALLOW_PUBLIC": "1", "OVERRIDE_URL": dev[2], "STATUS": "404"}):
+            result, requests = self.probe(BASE, "development", **overrides)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn(BASE + "/health", requests)
+            for url in (WORKSPACE + "/health", ADMIN + "/health"):
+                self.assertIn(url, requests)
+        result, _ = self.probe(BASE, "development", OVERRIDE_URL=ADMIN + "/health", STATUS="503")
+        self.assertNotEqual(result.returncode, 0)
 
     def test_invalid_inputs_do_not_issue_requests(self):
         for args in [("http://radar.example",), (BASE + "/path",), (BASE, "unknown")]:

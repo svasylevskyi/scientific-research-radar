@@ -62,18 +62,20 @@ export default function App() {
       <PageNavigation />
       <Box sx={{ flex: 1, display: "flex", flexDirection: "column", "& > *": { flex: 1 } }}>
         <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/about" element={<AboutPage />} />
-          <Route path="/contact" element={<ContactPage />} />
+          {import.meta.env.MODE !== "split" && site === "single" && <>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/plans" element={<PlansPage />} />
+            <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+            <Route path="/terms" element={<LegalPage kind="terms" />} />
+          </>}
           <Route path="/radar/contact" element={<RequireAuth><ContactPage workspace /></RequireAuth>} />
           <Route path="/admin/messages" element={<RequireAuth><RequireAdmin><AdminMessagesPage /></RequireAdmin></RequireAuth>} />
           <Route path="/admin/content-pages" element={<RequireAuth><RequireAdmin superAdmin><AdminContentPagesPage /></RequireAdmin></RequireAuth>} />
           <Route path="/admin/research-quality" element={<RequireAuth><RequireAdmin><AdminResearchQualityPage /></RequireAdmin></RequireAuth>} />
-          <Route path="/plans" element={<PlansPage />} />
           <Route path="/radar/plans" element={<RequireAuth><PlansPage workspace /></RequireAuth>} />
           <Route path="/radar/register/plan" element={<RequireAuth><PlansPage enrolment /></RequireAuth>} />
-          <Route path="/privacy" element={<LegalPage kind="privacy" />} />
-          <Route path="/terms" element={<LegalPage kind="terms" />} />
           <Route
             path="/radar"
             element={

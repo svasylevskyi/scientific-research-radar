@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:split": "vite build --mode split --outDir dist-split",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty false",
     "contracts:generate": "node scripts/api-contracts.mjs",
