@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
+from app.api.contact_cors import allows_public_contact
 from app.api.dependencies import AppSettings, DbSession
 from app.api.hosts import request_origin
 from app.core.security import TokenError, decode_token
@@ -22,7 +23,7 @@ async def guard_request(request: Request, db: DbSession, settings: AppSettings):
         origin = request.headers.get("origin")
         split = settings.radar_host_mode == "split"
         trusted = {request_origin(request)} if split else {origin_of(settings.frontend_base_url), *settings.cors_origins}
-        if origin and origin not in trusted:
+        if origin and origin not in trusted and not allows_public_contact(request, settings):
             raise HTTPException(403, "This request origin is not allowed.")
         site = request.headers.get("sec-fetch-site")
         if not origin and (site == "cross-site" or (split and site == "same-site")):

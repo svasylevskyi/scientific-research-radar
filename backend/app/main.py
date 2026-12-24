@@ -4,12 +4,12 @@ import logging
 from contextlib import suppress
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
 from sqlalchemy.exc import OperationalError
 
+from app.api.contact_cors import RadarCORSMiddleware
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.db.session import SessionLocal
@@ -87,14 +87,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[] if settings.radar_host_mode == "split" else settings.cors_origins,
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Radar-Request"],
-    expose_headers=["Retry-After", "X-Radar-Rate-Limit-Scope", "X-Radar-Retryable"],
-)
+app.add_middleware(RadarCORSMiddleware)
 
 app.include_router(api_router, prefix="/api/v1")
 

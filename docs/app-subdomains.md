@@ -3,7 +3,8 @@
 This release keeps the six public pages on the existing server. It adds an optional
 second and third hostname to the same Caddy instance, React build and FastAPI
 service. The database, users, roles, queues and scheduler stay in place. There
-is no schema migration for the split. Webflow staging remains independent.
+is no schema migration for the split. The [Webflow contact form](contact-messages.md)
+can send anonymous messages to the workspace API while the public site stays online.
 
 | Host with split mode enabled | Entry points | Session |
 | --- | --- | --- |
@@ -85,7 +86,7 @@ workspace host. Arrange redirects for old `/radar`, `/admin` and legacy bookmark
 at the new public edge. Verify query strings and password reset fragments.
 Move the Stripe endpoint to the workspace with the matching signing secret and
 verify signed delivery, without relying on redirects for POST requests.
-Confirm how contact submissions, plan updates, legal versions and consent records
-will stay in sync with the app. Move deployment health checks off the apex,
+Recheck contact delivery and confirm how plan updates, legal versions and consent
+records will stay in sync with the app. Move deployment health checks off the apex,
 including the current host discovery script. Then retire the public routes and
 apex certificate responsibility from Caddy in a subsequent release.
