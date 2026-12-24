@@ -59,7 +59,7 @@ class BriefingDeliveryWorker:
                 values = dict(status="cancelled", last_error="Account is inactive.")
             else:
                 try:
-                    self.sender.send(briefing_email(run, owner.email, self.settings.frontend_base_url))
+                    self.sender.send(briefing_email(run, owner.email, self.settings.workspace_base_url))
                     values = dict(status="sent", sent_at=datetime.now(timezone.utc), last_error=None)
                 except Exception:
                     logger.exception("Briefing email delivery failed for run %s", run_id)

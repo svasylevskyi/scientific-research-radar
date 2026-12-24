@@ -26,6 +26,63 @@ const workspaceRoutes = await load("../src/workspaceRoutes.ts");
 const navigation = await load("../src/navigation.ts", { "./workspaceRoutes": workspaceRoutes });
 const { pageNavigation, navigationCurrent } = navigation;
 
+const publicOrigin = "https://radar.example";
+const workspaceOrigin = "https://workspace.radar.example";
+const adminOrigin = "https://admin.radar.example";
+
+async function appHosts(origin, radarPublicOrigin = publicOrigin) {
+  return load("../src/appHosts.ts", { "./workspaceRoutes": workspaceRoutes }, {
+    window: { location: { origin }, radarPublicOrigin },
+  });
+}
+
+test("the server opts into host routing, independent of the current hostname", async () => {
+  const single = await appHosts(adminOrigin, null);
+  assert.equal(single.site, "single");
+  assert.equal(single.publicHome, "/");
+  assert.equal(single.externalDestination({ pathname: "/radar/register" }), undefined);
+  const workspace = await appHosts(workspaceOrigin);
+  const admin = await appHosts(adminOrigin);
+  assert.equal(workspace.site, "workspace");
+  assert.equal(admin.site, "admin");
+  assert.equal(admin.publicHome, publicOrigin + "/");
+  assert.equal(workspace.publicHome, publicOrigin + "/");
+});
+
+test("cross-host navigation preserves run selections, Stripe returns and reset fragments", async () => {
+  for (const [source, expected, pathname, search, hash] of [
+    [publicOrigin, workspaceOrigin, "/radar/register", "?plan=free", ""],
+    [publicOrigin, workspaceOrigin, "/digests/id/history", "?run_id=chosen", "#papers"],
+    [adminOrigin, workspaceOrigin, "/radar/subscription", "?stripe_return=portal", "#billing"],
+    [publicOrigin, workspaceOrigin, "/reset-password", "", "#token=example"],
+    [workspaceOrigin, adminOrigin, "/admin/users", "?query=example", "#user"],
+    [workspaceOrigin, publicOrigin, "/privacy", "", "#data"],
+    [adminOrigin, publicOrigin, "/plans", "?from=admin", ""],
+  ]) {
+    const hosts = await appHosts(source);
+    const location = { pathname, search, hash };
+    assert.equal(hosts.externalDestination(location), expected + pathname + search + hash);
+    assert.equal((await appHosts(expected)).externalDestination(location), undefined);
+  }
+  const hosts = await appHosts(publicOrigin);
+  for (const pathname of ["/", "/administer", "/radars", "//another.example/login", "/api/v1/admin/users"]) {
+    assert.equal(hosts.externalDestination({ pathname, search: "", hash: "" }), undefined);
+  }
+});
+
+test("the admin sign-in stays on the admin host and restores the requested admin route", async () => {
+  const location = { pathname: "/admin/users", search: "?page=2", hash: "#top" };
+  const { RequireAuth } = await load("../src/auth/RequireAuth.tsx", {
+    "../appHosts": await appHosts(adminOrigin),
+    "./AuthContext": { useAuth: () => ({ user: null, isInitializing: false }) },
+    "react-router-dom": { Navigate: "Navigate", useLocation: () => location },
+    "@mui/material": {},
+  });
+  const redirect = RequireAuth({ children: null });
+  assert.equal(redirect.props.to, "/admin/login");
+  assert.equal(redirect.props.state.from, "/admin/users?page=2#top");
+});
+
 test("every declared route has a meaningful browser title", async () => {
   const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
   const paths = [...app.matchAll(/<Route\s+path="([^"]+)"/g)].map((match) => match[1]);
@@ -91,6 +148,7 @@ test("legacy redirects preserve run selection, Stripe returns, reset-token fragm
 test("sign-in guard retains the full destination for both Radar and admin deep links", async () => {
   let location;
   const { RequireAuth } = await load("../src/auth/RequireAuth.tsx", {
+    "../appHosts": { site: "single" },
     "./AuthContext": { useAuth: () => ({ user: null, isInitializing: false }) },
     "react-router-dom": { Navigate: "Navigate", useLocation: () => location },
     "@mui/material": {},

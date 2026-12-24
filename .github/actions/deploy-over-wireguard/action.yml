@@ -148,6 +148,7 @@ runs:
             raise SystemExit("The public API did not report a healthy status.")
         print("Public website and API checks passed.")
         PY
+        bash infra/scripts/check-app-hosts.sh "$base"
     - name: Report deployment outcome
       if: always()
       shell: bash

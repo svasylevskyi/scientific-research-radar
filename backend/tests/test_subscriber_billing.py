@@ -46,6 +46,25 @@ def test_public_catalogue_hides_drafts_metadata_and_superseded_revisions(client,
     assert client.get(URL + '/plans').json()['items'] == []
 
 
+@pytest.mark.parametrize("as_subscriber,base", [
+    (True, "https://workspace.radar.example/radar/subscription"),
+    (False, "https://admin.radar.example/admin/subscription-testing"),
+])
+def test_split_host_checkout_and_portal_returns(subscriber, account, db_session_factory, as_subscriber, base):
+    uid, _, provider = subscriber
+    owner = uid if as_subscriber else account[0]
+    cfg = settings().model_copy(update={"radar_host_mode": "split", "refresh_cookie_secure": True})
+    with db_session_factory() as db:
+        billing.start_checkout(db, cfg, owner, 1, "monthly", client=provider.client, subscriber=as_subscriber)
+        params = billing.latest(db, owner).parameters
+        assert params["success_url"] == base + "?stripe_return=checkout"
+        assert params["cancel_url"] == base + "?stripe_return=cancel"
+        provider.complete()
+        billing.refresh(db, cfg, owner, client=provider.client)
+        billing.portal(db, cfg, owner, client=provider.client, subscriber=as_subscriber)
+        assert provider.calls[-1][2]["return_url"] == base + "?stripe_return=portal"
+
+
 def test_subscriber_checkout_and_resume_are_owner_scoped(client, subscriber, db_session_factory):
     uid, auth, provider = subscriber
     assert client.get(URL + '/billing', headers=auth).json()['checkout_allowed']

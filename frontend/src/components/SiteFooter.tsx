@@ -2,11 +2,12 @@ import { Box, Container, Link, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { Brand } from "./Brand";
+import { publicHome } from "../appHosts";
 
 export function SiteFooter() {
   const { user } = useAuth();
   const links = [
-    { label: "Home", to: "/" },
+    { label: "Home", to: publicHome },
     { label: "Subscription Plans", to: "/plans" },
     ...(user ? [{ label: "Your Radar", to: "/radar" }] : []),
     { label: "About", to: "/about" },
@@ -20,7 +21,7 @@ export function SiteFooter() {
       <Container maxWidth="lg">
         <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" spacing={4}>
           <Box>
-            <Box component={RouterLink} to="/" sx={{ textDecoration: "none" }}><Brand light compact /></Box>
+            <Box component={RouterLink} to={publicHome} sx={{ textDecoration: "none" }}><Brand light compact /></Box>
             <Typography variant="body2" sx={{ mt: 2 }}>Your curiosity. A clearer view of the evidence.</Typography>
           </Box>
           <Stack

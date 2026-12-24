@@ -18,7 +18,7 @@ import { Link as RouterLink, Navigate, useLocation, useNavigate } from "react-ro
 import { useAuth } from "../auth/AuthContext";
 import { AuthLayout } from "../layouts/AuthLayout";
 
-export function LoginPage() {
+export function LoginPage({ admin = false }: { admin?: boolean } = {}) {
   const { user, isInitializing, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -31,7 +31,7 @@ export function LoginPage() {
     (location.state as { passwordChanged?: boolean } | null)?.passwordChanged,
   );
 
-  const destination = (location.state as { from?: string } | null)?.from ?? "/radar";
+  const destination = (location.state as { from?: string } | null)?.from ?? (admin ? "/admin/users" : "/radar");
   if (!isInitializing && user) return <Navigate to={destination} replace />;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -52,9 +52,11 @@ export function LoginPage() {
     <AuthLayout>
       <Box component="header" sx={{ mb: 4 }}>
         <Typography component="h1" variant="h3" sx={{ mb: 1.25 }}>
-          Sign in
+          {admin ? "Administrator sign in" : "Sign in"}
         </Typography>
-        <Typography color="text.secondary">Sign in to continue to your research workspace.</Typography>
+        <Typography color="text.secondary">
+          {admin ? "Use your administrator account to continue." : "Sign in to continue to your research workspace."}
+        </Typography>
       </Box>
 
       <Stack component="form" onSubmit={handleSubmit} spacing={2.25} noValidate>
@@ -111,12 +113,12 @@ export function LoginPage() {
       </Stack>
 
       <Box sx={{ mt: 2 }}><Link component={RouterLink} to="/radar/forgot-password">Forgot your password?</Link></Box>
-      <Typography sx={{ mt: 3.5, color: "text.secondary" }}>
+      {!admin && <Typography sx={{ mt: 3.5, color: "text.secondary" }}>
         New to Research Radar?{" "}
         <Link component={RouterLink} to="/radar/register" fontWeight={700} underline="hover">
           Create an account
         </Link>
-      </Typography>
+      </Typography>}
     </AuthLayout>
   );
 }

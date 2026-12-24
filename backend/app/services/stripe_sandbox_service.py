@@ -205,6 +205,12 @@ def checkout_plan(db, client, code, revision, interval, *, subscriber=True):
     return plan, price
 
 
+def billing_return_url(settings, subscriber):
+    if subscriber:
+        return settings.workspace_base_url + "/radar/subscription"
+    return settings.admin_base_url + "/admin/subscription-testing"
+
+
 def replacement_pending(row):
     return bool(row and (row.replacement_intent or {}).get("state") == "pending")
 
@@ -259,7 +265,7 @@ def start_checkout(db, settings, user_id, revision, interval, *, client=None, co
     if row is None:
         plan, price = checkout_plan(db, client, code, revision, interval, subscriber=subscriber)
         attempt_id = uuid4()
-        base = settings.frontend_base_url + ("/radar/subscription" if subscriber else "/admin/subscription-testing")
+        base = billing_return_url(settings, subscriber)
         params = {"mode": "subscription", "payment_method_types[0]": "card",
             "line_items[0][price]": price, "line_items[0][quantity]": "1",
             "client_reference_id": str(attempt_id), "metadata[radar_attempt_id]": str(attempt_id),
@@ -337,7 +343,7 @@ def portal(db, settings, user_id, *, client=None, subscriber=False, cancel=False
         or (features.get("subscription_cancel") or {}).get("mode") != "at_period_end"):
         raise Error("The Stripe portal must be active, allow cancellation at period end, and disable subscription plan updates.", 422)
     data = {"customer": row.customer_id, "configuration": config_id,
-        "return_url": settings.frontend_base_url + ("/radar/subscription?stripe_return=portal" if subscriber else "/admin/subscription-testing?stripe_return=portal")}
+        "return_url": billing_return_url(settings, subscriber) + "?stripe_return=portal"}
     if change_pending:
         data["flow_data[type]"] = "payment_method_update"
     if cancel:

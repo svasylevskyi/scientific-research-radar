@@ -1,17 +1,79 @@
-{$PUBLIC_HOST} {
-    encode zstd gzip
-    handle /api/* {
-        reverse_proxy api:8000 {
-            header_up X-Forwarded-For {remote_host}
-            header_up X-Forwarded-Proto {scheme}
-        }
-    }
-    handle /health {
-        reverse_proxy api:8000
-    }
-    handle {
-        root * /srv
-        try_files {path} /index.html
-        file_server
-    }
+(radar) {
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy api:8000 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+	handle /health {
+		reverse_proxy api:8000
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
 }
+
+(single) {
+	{$PUBLIC_HOST} {
+		header /radar-hosts.js Cache-Control no-store
+		import radar
+	}
+}
+
+(split_site) {
+	handle /radar-hosts.js {
+		header Content-Type application/javascript
+		header Cache-Control no-store
+		respond `window.radarPublicOrigin = "https://{$PUBLIC_HOST}";`
+	}
+	import radar
+}
+
+(to_workspace) {
+	@workspace {
+		method GET HEAD
+		path /radar /radar/* /login /register /register/plan /forgot-password /reset-password /profile /subscription /digests/*
+	}
+	redir @workspace https://workspace.{$PUBLIC_HOST}{uri} 302
+}
+
+(to_admin) {
+	@admin {
+		method GET HEAD
+		path /admin /admin/*
+	}
+	redir @admin https://admin.{$PUBLIC_HOST}{uri} 302
+}
+
+(to_public) {
+	@public {
+		method GET HEAD
+		path /about /contact /plans /privacy /terms
+	}
+	redir @public https://{$PUBLIC_HOST}{uri} 302
+}
+
+(split) {
+	{$PUBLIC_HOST} {
+		import to_workspace
+		import to_admin
+		import split_site
+	}
+
+	workspace.{$PUBLIC_HOST} {
+		import to_public
+		import to_admin
+		import split_site
+	}
+
+	admin.{$PUBLIC_HOST} {
+		import to_public
+		import to_workspace
+		import split_site
+	}
+}
+
+import {$RADAR_HOST_MODE:single}
