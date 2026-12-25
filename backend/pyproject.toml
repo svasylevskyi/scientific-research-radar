@@ -44,6 +44,9 @@ addopts = "-q"
 # Expand this list as subsequent refactoring increments type more services.
 [tool.mypy]
 files = [
+  "app/models/analytics.py",
+  "app/api/routes/analytics.py",
+  "app/services/analytics_*.py",
   "app/services/billing_types.py",
   "app/services/billing_provider.py",
   "app/services/billing_payment_rules.py",

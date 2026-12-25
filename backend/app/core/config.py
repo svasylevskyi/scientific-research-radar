@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     email_from: EmailStr | None = None
     frontend_base_url: str = "http://localhost:5173"
     radar_host_mode: Literal["single", "split"] = "single"
+    ga4_server_enabled: bool = False
+    ga4_api_secret: SecretStr | None = None
     scheduler_poll_seconds: float = Field(default=10, ge=1, le=300)
 
     @field_validator("frontend_base_url")

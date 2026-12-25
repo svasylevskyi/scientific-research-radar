@@ -5,6 +5,8 @@ import { createContext, useContext, useEffect, useRef, useState, type PropsWithC
 import { useLocation } from "react-router-dom";
 import { choose, currentChoice, observeConsent, preferencesEnabled, preview, syncConsent } from "../analytics/workspace";
 import type { Choice } from "../analytics/consent";
+import { observeServerConsent } from "../analytics/server";
+import { useAuth } from "../auth/AuthContext";
 import { publicHome } from "../appHosts";
 
 const Settings = createContext<ReactNode>(null);
@@ -20,6 +22,7 @@ export function WorkspacePrivacy({ children }: PropsWithChildren) {
 }
 
 function Preferences({ children, path }: PropsWithChildren<{ path: string }>) {
+  const { user } = useAuth();
   const [choice, setChoice] = useState(currentChoice);
   const [open, setOpen] = useState(!choice);
   const [failed, setFailed] = useState(false);
@@ -29,6 +32,7 @@ function Preferences({ children, path }: PropsWithChildren<{ path: string }>) {
   const manual = useRef(false);
 
   useEffect(() => observeConsent(setChoice), []);
+  useEffect(() => observeServerConsent(user), [user]);
   useEffect(() => { setChoice(syncConsent()); }, [path]);
   useEffect(() => { setOpen(!choice); }, [choice]);
 

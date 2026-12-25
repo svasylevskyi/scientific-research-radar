@@ -270,3 +270,21 @@ test("sign-out is announced only after the server acknowledges revocation", asyn
   await authApi.logout(); assert.deepEqual(calls, ["signed-out"]);
   delete globalThis.logoutRequest; delete globalThis.logoutAnnouncements;
 });
+
+test("analytics 401 neither refreshes nor signs the user out", async () => {
+  const api = await loadClient();
+  let expired = 0;
+  window.addEventListener(api.AUTH_EXPIRED_EVENT, () => expired++);
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push(url);
+    assert.equal(new Headers(options.headers).get("Authorization"), "Bearer session");
+    return url.endsWith("/link") ? response(401, {}) : response(200, {});
+  };
+  assert.equal(await api.linkAnalytics({}), false);
+  api.setAccessToken("session");
+  assert.equal(await api.linkAnalytics({}), false);
+  await api.apiRequest("/users/me");
+  assert.equal(expired, 0);
+  assert.deepEqual(calls, ["/api/v1/analytics/link", "/api/v1/users/me"]);
+});

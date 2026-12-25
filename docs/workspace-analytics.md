@@ -1,6 +1,6 @@
 # Workspace consent and GA4
 
-Collection is **off by default**. The build reads `VITE_WORKSPACE_ANALYTICS` once. The existing Docker build and both deployment workflows leave it unset. No server event sender, database migration or GA4 credentials are involved.
+Collection is **off by default**. The build reads `VITE_WORKSPACE_ANALYTICS` once. The existing Docker build and both deployment workflows leave it unset. [Server analytics](server-analytics.md) has its own opt-in, migration and server-only secret.
 
 ## What the visitor controls
 
@@ -9,6 +9,8 @@ The workspace uses the public site's `rr_analytics=v1.allow.<Unix milliseconds>`
 On split hosts, the secure preference lasts six calendar months on the parent domain with Path=/ and SameSite=Lax. The refresh cookie stays host-only. A direct workspace visitor can decide on any Radar screen, including registration. Cookie settings appears below the authentication form and in the signed-in footer. Withdrawal discards pending measurement commands and removes the tag frame, `_ga` and `_ga_GT60BYE3TB`. Each event checks the cookie afresh. Tabs also check on cookie changes, focus, visibility changes, page restoration and a two-second fallback timer.
 
 The Webflow staging address and the production workspace cannot share a cookie. Use an isolated pair of sibling origins to test sharing.
+
+On the live workspace only, an authenticated subscriber who has accepted and has a GA client cookie can link the browser to the account. The same-origin API reads both cookies and issues an HttpOnly revocation receipt. A recent session ID is optional. No extra Google tag is loaded on private routes. Install and test the public withdrawal hook described in the server guide before enabling collection.
 
 ## Browser events
 

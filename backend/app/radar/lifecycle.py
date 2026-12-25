@@ -33,6 +33,7 @@ from app.repositories.run_state_repository import RunStateRepository
 from app.services import subscription_access_service as access
 from app.services import subscription_observation_service as observation
 from app.services.research_quality_service import assess_run
+from app.services.analytics_events import digest_completed
 from app.services.source_verification_service import verify_automatically
 from app.services.source_content_service import prepare_content, stored_documents
 from app.schemas.source_content import SourceDocument
@@ -95,6 +96,7 @@ class RunLifecycle:
         access.settle(self.db, run, success=True)
         observation.settle(self.db, run, success=True)
         self.state.mark_completed(run=run)
+        digest_completed(self.db, run)
         self.db.commit()
 
     def prepare_source_content(self, run: DigestRun, discovery: DiscoveryRelevanceOutput) -> dict[str, SourceDocument]:

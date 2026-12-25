@@ -21,6 +21,11 @@ export function preferencesEnabled(pathname: string) {
   return !!scope && /^\/radar(?:\/|$)/.test(pathname);
 }
 export const preview = scope?.live === false;
+export const live = scope?.live === true;
+let session: number | undefined;
+export function browserSession() {
+  return live && currentChoice() === "allow" ? session : undefined;
+}
 let storageFailed = false;
 let lastSynced: Choice | null = null;
 export function currentChoice() {
@@ -35,6 +40,7 @@ let pending: Hit[] = [];
 
 function stop() {
   pending = [];
+  session = undefined;
   if (!frame) return;
   const old = frame;
   frame = undefined;
@@ -90,6 +96,11 @@ function start() {
       script.onerror = () => { if (frame === iframe) stop(); };
       target.document.head.append(script);
       tag = gtag;
+      gtag("get", measurement, "session_id", (value: unknown) => {
+        if (frame !== iframe || !canMeasure() || !/^[0-9]{10}$/.test(String(value))) return;
+        session = Number(value);
+        window.dispatchEvent(new Event("radar:analytics-session"));
+      });
       const queue = pending;
       pending = [];
       queue.forEach(send);
@@ -114,6 +125,7 @@ export function choose(value: Choice) {
   if (!scope) return false;
   storageFailed = !saveChoice(scope, value);
   syncConsent();
+  if (live) window.dispatchEvent(new Event("radar:analytics-session"));
   return !storageFailed;
 }
 

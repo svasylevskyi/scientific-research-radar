@@ -1,4 +1,5 @@
 import type { AuthResponse } from "../types/auth";
+import type { components } from "../types/api.generated";
 import { CooldownPending, createRateLimitRetry } from "./rateLimitRetry";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "/api/v1";
@@ -62,6 +63,17 @@ export function setAccessToken(token: string | null): void {
   sessionRequests.abort(new DOMException("Session changed", "AbortError"));
   sessionRequests = new AbortController();
   accessToken = token;
+}
+
+/** Optional measurement never refreshes, expires or retries a user's session. */
+export async function linkAnalytics(body: components["schemas"]["BrowserSession"]): Promise<boolean> {
+  if (!accessToken) return false;
+  const response = await fetch("/api/v1/analytics/link", {
+    method: "POST", credentials: "same-origin", referrerPolicy: "no-referrer", redirect: "error",
+    headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json", "X-Radar-Request": "1" },
+    body: JSON.stringify(body), signal: AbortSignal.any([sessionRequests.signal, AbortSignal.timeout(6000)]),
+  });
+  return response.status === 204;
 }
 
 type SharedRead = { promise: Promise<unknown>; controller: AbortController; readers: number };

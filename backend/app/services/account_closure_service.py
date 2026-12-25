@@ -17,6 +17,7 @@ from sqlalchemy import delete, or_, select, update
 from app.core.security import hash_password, verify_password
 from app.db.base import Base
 from app.models.account_closure import AccountClosure
+from app.models.analytics import AnalyticsGrant, AccountMilestone
 from app.models.auth_session import AuthSession
 from app.models.claim_review import ClaimReview
 from app.models.contact_message import ContactMessage
@@ -74,6 +75,8 @@ def request_closure(db, *, target_id: UUID, actor: User, password: str) -> Accou
             ContactMessage.created_at <= stamp,
         ))]
     target.closure_requested_at, target.is_active = stamp, False
+    db.execute(delete(AnalyticsGrant).where(AnalyticsGrant.user_id == target_id))
+    db.execute(delete(AccountMilestone).where(AccountMilestone.user_id == target_id))
     target.auth_version += 1
     db.add(closure)
     db.execute(update(AuthSession).where(AuthSession.user_id == target_id).values(revoked_at=stamp))

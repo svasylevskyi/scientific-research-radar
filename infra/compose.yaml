@@ -14,7 +14,8 @@ x-backend: &backend
     SMTP_USERNAME: ${SMTP_USERNAME:-}
     SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     EMAIL_FROM: ${EMAIL_FROM:-radar@example.com}
-    # Provider billing/catalogue credentials belong only in the API service.
+    # Provider billing, catalogue and Measurement Protocol secrets are API-only.
+    GA4_API_SECRET: ""
     OPENAI_ADMIN_API_KEY: ""
     STRIPE_MODE: ${STRIPE_MODE:-sandbox}
     STRIPE_API_KEY: ""
@@ -57,6 +58,7 @@ services:
     <<: *backend
     environment:
       <<: *backend-env
+      GA4_API_SECRET: ${GA4_API_SECRET:-}
       OPENAI_ADMIN_API_KEY: ${OPENAI_ADMIN_API_KEY:-}
       STRIPE_API_KEY: ${STRIPE_API_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}

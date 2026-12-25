@@ -9,6 +9,7 @@ const now = Date.UTC(2026, 7, 31, 14);
 const config = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 };
 const source = name => readFile(new URL("../src/analytics/" + name + ".ts", import.meta.url), "utf8");
 const consent = ts.transpileModule(await source("consent"), { compilerOptions: config }).outputText;
+const server = ts.transpileModule(await source("server"), { compilerOptions: config }).outputText;
 const tracking = ts.transpileModule((await source("workspace"))
   .replace("import.meta.env.VITE_WORKSPACE_ANALYTICS", "mode"), { compilerOptions: config }).outputText;
 
@@ -41,11 +42,16 @@ function fixture({ mode = "preview", site = "workspace", origin = "https://works
   });
   window.addEventListener("radar:analytics-preview", e => events.push(JSON.parse(JSON.stringify(e.detail))));
   const location = { origin, pathname: "/radar/register", search: "?token=private", hash: "#secret" };
-  const globals = { document, window, location, CustomEvent, URL, mode, Date: class extends Date { static now() { return now; } } };
+  const globals = { document, window, location, Event, CustomEvent, URL, mode, Date: class extends Date { static now() { return now; } } };
   const prefs = {}, api = {};
   runInNewContext(consent, { ...globals, exports: prefs });
   runInNewContext(tracking, { ...globals, exports: api, require: key => key === "./consent" ? prefs : { site } });
-  return { api, values, location, writes, frames, events, scripts, window };
+  const bridge = {}, links = [], withdrawals = [];
+  runInNewContext(server, { ...globals, exports: bridge,
+    require: key => key === "./workspace" ? api : { linkAnalytics: async body => { links.push(JSON.stringify(body)); return true; } },
+    fetch: async (url, opts) => { withdrawals.push([url, opts]); return { ok: true }; },
+  });
+  return { api, values, location, writes, frames, events, scripts, window, bridge, links, withdrawals };
 }
 
 test("scope requires an explicit build mode, a trusted workspace and Radar routes", () => {
@@ -171,4 +177,38 @@ test("isolated loader uses neutral context, rejects sandbox quotes and drops wor
   }
   assert.equal(frames.length,2);
   release();
+});
+
+test("workspace bridge requires opt-in, a GA client, and a signed-in subscriber", async () => {
+  const { api, bridge, links, withdrawals, window, values, frames } = fixture({mode:"live", origin:workspace});
+  const user = {role:"user", is_active:true, id:"not-shared"};
+  const stop = bridge.observeServerConsent(user);
+  window.tick();
+  assert.equal(links.length + withdrawals.length, 0);
+  api.choose("allow");
+  window.tick();
+  assert.equal(links.length, 0);
+  frames[0].onload();
+  const get = frames[0].contentWindow.dataLayer.find(x => x[0] === "get");
+  assert.equal(get[2], "session_id");
+  values.set("_ga", "GA1.1.987654.1750100000");
+  get[3](Math.floor(now / 1000));
+  await new Promise(resolve => setImmediate(resolve));
+  window.tick();
+  assert.deepEqual(links, [JSON.stringify({session_id:Math.floor(now / 1000)})]);
+  values.set("rr_analytics", "v1.deny." + now);
+  window.tick();
+  window.tick();
+  assert.equal(withdrawals.length, 1);
+  assert.equal(withdrawals[0][0], "/api/v1/analytics/withdraw");
+  assert.equal(withdrawals[0][1].keepalive, true);
+  assert.equal(withdrawals[0][1].headers, undefined);
+  stop();
+  for (const [mode, actor] of [["live", null], ["live", {role:"admin", is_active:true}], ["preview", user]]) {
+    const f = fixture({mode,origin:mode === "live" ? workspace : "https://workspace.radar.test"});
+    f.api.choose("allow");
+    f.values.set("_ga", "GA1.1.987654.1750100000");
+    f.bridge.observeServerConsent(actor);
+    assert.deepEqual(f.links, []);
+  }
 });

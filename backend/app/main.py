@@ -19,6 +19,7 @@ from app.services.email_verification_service import VerificationError, cleanup_e
 from app.services.password_recovery_service import cleanup_recovery
 from app.services.rate_limit_service import RateLimitExceeded, cleanup_rate_limits
 from app.services.retention_service import cleanup_retained_records
+from app.services import analytics_sender
 
 settings = get_settings()
 
@@ -30,6 +31,7 @@ async def verification_cleanup_loop():
             cleanup_recovery(db)
             cleanup_rate_limits(db)
             cleanup_retained_records(db)
+            analytics_sender.cleanup(db)
     while True:
         try:
             await asyncio.to_thread(clean)
@@ -58,9 +60,15 @@ async def lifespan(_app: FastAPI):
     claim_worker = asyncio.create_task(claim_review_loop(SessionLocal, settings)) if settings.environment != "test" else None
     from app.services.account_closure_service import worker_loop as closure_loop
     closure_worker = asyncio.create_task(closure_loop(SessionLocal, settings)) if settings.environment != "test" else None
+    analytics_worker = (asyncio.create_task(analytics_sender.worker_loop(SessionLocal, settings))
+                        if analytics_sender.ready(settings) else None)
     try:
         yield
     finally:
+        if analytics_worker:
+            analytics_worker.cancel()
+            with suppress(asyncio.CancelledError):
+                await analytics_worker
         if closure_worker:
             closure_worker.cancel()
             with suppress(asyncio.CancelledError):
