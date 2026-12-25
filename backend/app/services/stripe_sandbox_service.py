@@ -14,6 +14,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import select, update
+from app.services.analytics_events import checkout_started, paid_subscription
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.models.stripe_sandbox import (
@@ -141,7 +142,9 @@ def observe_subscription(db, client, row, subscription_id):
     from app.core.config import get_settings
     settings = client.settings if hasattr(client, 'settings') else get_settings()
     paid(db, checkout=row, settings=settings)
-    capture(db, row, assessment(db, row, datetime.now(timezone.utc), settings.subscription_grace_days))
+    coverage = assessment(db, row, datetime.now(timezone.utc), settings.subscription_grace_days)
+    capture(db, row, coverage)
+    paid_subscription(db, row, coverage, settings)
     db.flush()
     resolve(db, row.user_id, client.settings if hasattr(client, "settings") else None)
 
@@ -304,6 +307,8 @@ def start_checkout(db, settings, user_id, revision, interval, *, client=None, co
         row = SandboxCheckout(id=attempt_id, user_id=user_id, plan_revision_id=plan.id,
                               interval=interval, price_id=price, parameters=params)
         db.add(row)
+        if subscriber:
+            checkout_started(db, row, settings)
         if replacement_source is not None:
             replacement_source.replacement_intent = {
                 **replacement_source.replacement_intent,

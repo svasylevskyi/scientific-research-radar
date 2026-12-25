@@ -1,4 +1,4 @@
-"""The public site's only cross-origin operation is anonymous contact submission."""
+"""Only anonymous contact submissions need cross-origin response access."""
 from fastapi import Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send

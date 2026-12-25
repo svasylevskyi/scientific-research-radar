@@ -5,6 +5,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.services.subscription_access_service import check_details
+from app.services.analytics_events import digest_created
 from app.models.digest import Digest
 from app.models.user import User
 from app.repositories.digest_repository import DigestRepository
@@ -35,6 +36,7 @@ class DigestService:
     def create(self, *, owner: User, values: DigestCreate) -> Digest:
         check_details(self.db, owner.id, requested_papers=values.maximum_papers, creating=True)
         digest = self.digests.create(owner_id=owner.id, values=values.model_dump())
+        digest_created(self.db, owner.id)
         return self._commit(digest)
 
     def list_owned(

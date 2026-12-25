@@ -14,6 +14,7 @@ from app.models.billing_sync import BillingSyncHeartbeat, BillingSyncJob as Job
 from app.models.stripe_sandbox import SandboxCheckout
 from app.models.user import User
 from app.services import stripe_sandbox_service as billing
+from app.services.analytics_billing import REFUND_EVENTS, refund
 
 LEASE_SECONDS = 120
 logger = logging.getLogger(__name__)
@@ -35,6 +36,10 @@ def job_values(checkout, job_id, kind, stamp, *, event_type=None, payload=None):
 
 def receive(db, settings, event):
     # Signature verification happens at the endpoint before this function.
+    if event["type"] in REFUND_EVENTS:
+        recorded = refund(db, settings, event)
+        db.commit()
+        return {"received": True, "ignored": not recorded}
     if event['type'] not in billing.EVENTS:
         return {'received': True, 'ignored': True}
     try:

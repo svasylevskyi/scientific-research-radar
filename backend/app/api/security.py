@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.contact_cors import allows_public_contact
 from app.api.dependencies import AppSettings, DbSession
 from app.api.hosts import request_origin
+from app.services.analytics_consent import bind_browser
 from app.core.security import TokenError, decode_token
 from app.services.rate_limit_service import enforce, POLICIES
 
@@ -23,7 +24,12 @@ async def guard_request(request: Request, db: DbSession, settings: AppSettings):
         origin = request.headers.get("origin")
         split = settings.radar_host_mode == "split"
         trusted = {request_origin(request)} if split else {origin_of(settings.frontend_base_url), *settings.cors_origins}
-        if origin and origin not in trusted and not allows_public_contact(request, settings):
+        # A same-site beacon can only discard the current browser's analytics
+        # grant. No CORS read permission, bearer token or refresh operation.
+        withdrawal = (split and request.method == "POST" and request.url.path == "/api/v1/analytics/withdraw"
+                      and origin == settings.frontend_base_url and request_origin(request) == settings.workspace_base_url
+                      and "authorization" not in request.headers)
+        if origin and origin not in trusted and not withdrawal and not allows_public_contact(request, settings):
             raise HTTPException(403, "This request origin is not allowed.")
         site = request.headers.get("sec-fetch-site")
         if not origin and (site == "cross-site" or (split and site == "same-site")):
@@ -72,3 +78,8 @@ async def guard_request(request: Request, db: DbSession, settings: AppSettings):
         for scope, identity in rules:
             enforce(db, settings, scope, identity, *POLICIES[scope])
     await run_in_threadpool(check)
+    if request.method == "POST" and path in {
+        "/api/v1/digests", "/api/v1/subscription/billing/checkout", "/api/v1/subscription/billing/checkout/replace",
+        "/api/v1/subscription/billing/resume",
+    }:
+        bind_browser(db, request, settings)
